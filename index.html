@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presensionbanceh - Absensi Face ID & Multi Kantor</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            blue: '#00F0FF', // Neon Blue Cyan
+                            purple: '#8A2BE2', // Deep Purple
+                            dark: '#030712', // Ultra Deep Space Gray
+                            darker: '#01030a'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'scanner': 'scan 2s linear infinite',
+                        'glow': 'glowing 2s infinite'
+                    },
+                    keyframes: {
+                        scan: {
+                            '0%, 100%': { top: '0%' },
+                            '50%': { top: '100%' }
+                        },
+                        glowing: {
+                            '0%, 100%': { opacity: '0.6' },
+                            '50%': { opacity: '1' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        [v-cloak] { display: none !important; }
+        html, body {
+            scroll-behavior: smooth;
+            background-color: #030712;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #01030a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2937;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00F0FF;
+        }
+    </style>
+
+    <!-- Vue 3 Global Build -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Firebase Compat SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="text-slate-100 flex flex-col min-h-screen">
+
+    <div id="app" v-cloak class="flex flex-col min-h-screen relative overflow-x-hidden bg-brand-dark">
+
+        <!-- PANEL TOAST NOTIFICATIONS -->
+        <div class="fixed top-5 right-5 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+            <div
+                v-for="toast in toasts"
+                :key="toast.id"
+                class="p-4 rounded-xl shadow-2xl flex items-start gap-3 border transition-all duration-300 transform translate-y-0 pointer-events-auto bg-slate-900"
+                :class="{
+                    'bg-emerald-950 border-emerald-500 text-emerald-200': toast.type === 'success',
+                    'bg-rose-950 border-rose-500 text-rose-200': toast.type === 'error',
+                    'bg-amber-950 border-amber-500 text-amber-200': toast.type === 'warning',
+                    'bg-slate-800 border-cyan-500 text-cyan-200': toast.type === 'info'
+                }"
+            >
+                <span class="text-lg">
+                    <i v-if="toast.type === 'success'" class="fa-solid fa-circle-check text-emerald-400"></i>
+                    <i v-if="toast.type === 'error'" class="fa-solid fa-circle-exclamation text-rose-400"></i>
+                    <i v-if="toast.type === 'warning'" class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+                    <i v-if="toast.type === 'info'" class="fa-solid fa-circle-info text-cyan-400"></i>
+                </span>
+                <div class="text-sm font-medium flex-1 whitespace-pre-line">{{ toast.message }}</div>
+            </div>
+        </div>
+
+        <!-- CUSTOM CONFIRMATION MODAL -->
+        <div v-if="confirmModal.isOpen" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div class="bg-slate-950 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+                <div class="mb-5 text-center">
+                    <div class="bg-amber-500/10 text-amber-400 w-12 h-12 rounded-full flex items-center justify-center text-2xl mx-auto mb-3">
+                        <i class="fa-solid fa-circle-question animate-bounce"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">{{ confirmModal.title }}</h3>
+                    <p class="text-slate-400 text-xs mt-2 leading-relaxed">
+                        {{ confirmModal.message }}
+                    </p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button
+                        @click="confirmModal.isOpen = false"
+                        class="py-2.5 bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold rounded-xl text-xs transition border border-slate-800"
+                    >
+                        Batalkan
+                    </button>
+                    <button
+                        @click="executeConfirm"
+                        class="py-2.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold rounded-xl text-xs transition shadow-lg"
+                    >
+                        Ya, Lanjutkan
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL BAN ACTION (Hanya Admin Hafidzul yang Bisa) -->
+        <div v-if="banModal.isOpen" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div class="bg-slate-950 border border-rose-900/60 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+                <div class="mb-4 text-center">
+                    <div class="bg-rose-500/10 text-rose-500 w-12 h-12 rounded-full flex items-center justify-center text-xl mx-auto mb-3">
+                        <i class="fa-solid fa-user-slash animate-pulse"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">Blokir / Banned Akses</h3>
+                    <p class="text-slate-400 text-xs mt-1">
+                        Tentukan alasan pemblokiran akses sistem di bawah ini.
+                    </p>
+                </div>
+                <div class="space-y-4 mb-5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1.5 uppercase">Alasan Penangguhan</label>
+                        <textarea 
+                            v-model="banModal.reason" 
+                            rows="3" 
+                            placeholder="Contoh: Pelanggaran absensi, mutasi kantor, atau penyalahgunaan lokasi..."
+                            class="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-rose-500"
+                        ></textarea>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button
+                        @click="banModal.isOpen = false"
+                        class="py-2.5 bg-slate-900 text-slate-300 font-bold rounded-xl text-xs border border-slate-800"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        @click="submitBanAction"
+                        class="py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-rose-950"
+                    >
+                        Blokir Permanen
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL LIVE FACE ID CAPTURE (Wajib Foto Langsung) -->
+        <div v-if="faceCapture.isOpen" class="fixed inset-0 bg-black/95 backdrop-blur-md z-[100] flex items-center justify-center p-4">
+            <div class="bg-slate-950 border border-brand-blue/30 rounded-3xl max-w-md w-full p-6 shadow-2xl relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-brand-blue/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div class="text-center mb-4">
+                    <span class="text-[9px] uppercase font-bold tracking-widest text-brand-blue bg-brand-blue/10 px-2.5 py-1 rounded-md mb-2 inline-block">
+                        KAMERA VERIFIKASI BIOMETRIK
+                    </span>
+                    <h3 class="text-lg font-bold text-white">Ambil Foto Wajah Anda</h3>
+                    <p class="text-slate-400 text-[11px] mt-1">
+                        Sistem mewajibkan foto langsung demi menghindari manipulasi kehadiran.
+                    </p>
+                </div>
+
+                <!-- Window Viewfinder Kamera / Preview Snapshot -->
+                <div class="relative w-64 h-64 mx-auto rounded-full border-4 border-brand-blue overflow-hidden shadow-2xl bg-black flex items-center justify-center">
+                    <video 
+                        v-show="!faceCapture.isCaptured" 
+                        id="webcam-capture" 
+                        autoplay 
+                        playsinline 
+                        class="w-full h-full object-cover scale-x-[-1]"
+                    ></video>
+                    
+                    <img 
+                        v-show="faceCapture.isCaptured" 
+                        :src="faceCapture.capturedData" 
+                        class="w-full h-full object-cover"
+                    />
+
+                    <!-- Overlay Scanner Animasi -->
+                    <div v-if="!faceCapture.isCaptured" class="absolute inset-0 border-2 border-dashed border-cyan-400/50 rounded-full animate-pulse-slow pointer-events-none"></div>
+                    <div v-if="!faceCapture.isCaptured" class="absolute w-full h-1.5 bg-brand-blue/80 shadow-lg top-0 left-0 animate-scanner pointer-events-none"></div>
+                </div>
+
+                <!-- Kontrol Navigasi Capture -->
+                <div class="mt-6 flex flex-col gap-2">
+                    <div v-if="!faceCapture.isCaptured" class="space-y-2">
+                        <button 
+                            @click="capturePhotoFromWebcam"
+                            class="w-full py-3.5 bg-brand-blue text-slate-950 font-black rounded-xl text-xs tracking-wider transition hover:bg-cyan-400 flex items-center justify-center gap-2"
+                        >
+                            <i class="fa-solid fa-camera text-base"></i> AMBIL FOTO SEKARANG
+                        </button>
+                        <p class="text-[10px] text-slate-500 text-center leading-relaxed">
+                            Posisikan wajah Anda tegak lurus di tengah lingkaran sebelum menekan tombol jepret.
+                        </p>
+                    </div>
+
+                    <div v-else class="grid grid-cols-2 gap-3">
+                        <button 
+                            @click="retakePhoto"
+                            class="py-3 bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold rounded-xl text-xs transition border border-slate-800"
+                        >
+                            <i class="fa-solid fa-rotate-left mr-1"></i> Foto Ulang
+                        </button>
+                        <button 
+                            @click="submitAttendanceWithFace"
+                            class="py-3 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs transition shadow-lg"
+                        >
+                            <i class="fa-solid fa-check-double mr-1"></i> Kirim Absen
+                        </button>
+                    </div>
+
+                    <button 
+                        @click="closeFaceCapture"
+                        class="mt-2 w-full py-2 bg-transparent text-slate-500 hover:text-slate-300 text-xs font-semibold transition"
+                    >
+                        Batalkan Presensi
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- HEADER UTAMA -->
+        <header class="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-tr from-brand-blue to-brand-purple p-2.5 rounded-xl shadow-lg shadow-brand-blue/20">
+                        <i class="fa-solid fa-fingerprint text-xl text-white animate-pulse"></i>
+                    </div>
+                    <div>
+                        <span class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-brand-blue via-sky-400 to-indigo-400 bg-clip-text text-transparent">
+                            Presensionbanceh
+                        </span>
+                        <span class="hidden sm:inline-block ml-2 text-[9px] uppercase tracking-wider font-semibold bg-slate-900 text-brand-blue px-2 py-0.5 rounded-full border border-brand-blue/30">
+                            Face ID v6
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
+                        <span v-if="connectionStatus === 'connected'" class="flex items-center gap-1.5 text-emerald-400 font-medium">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                            Cloud Connected (Online)
+                        </span>
+                        <span v-else class="flex items-center gap-1.5 text-rose-400 font-medium">
+                            <i class="fa-solid fa-cloud-bounce"></i>
+                            Koneksi Lokal (Offline Cache)
+                        </span>
+                    </div>
+
+                    <div v-if="currentUser" class="flex items-center gap-3">
+                        <div class="text-right hidden sm:block">
+                          <p class="text-sm font-semibold text-slate-200">{{ currentUser.nama }}</p>
+                          <p class="text-xs text-slate-400 font-mono">ID: {{ currentUser.NK }}</p>
+                        </div>
+                        <div class="bg-slate-800 text-slate-200 h-10 w-10 rounded-xl flex items-center justify-center font-bold border border-slate-700 overflow-hidden shadow-md">
+                          <img v-if="currentUser.foto" :src="currentUser.foto" class="w-full h-full object-cover">
+                          <span v-else>{{ currentUser.nama.charAt(0) }}</span>
+                        </div>
+                        <button
+                          @click="handleLogout"
+                          class="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800 text-rose-200 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-2"
+                        >
+                          <i class="fa-solid fa-right-from-bracket"></i>
+                          <span class="hidden md:inline">Keluar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN WINDOW -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-center">
+
+            <!-- MAINTENANCE BLOCKED SCREEN (Hanya Admin yang bisa login) -->
+            <div v-if="systemMaintenanceActive && (!currentUser || !currentUser.isMaster)" class="max-w-md w-full mx-auto py-12 text-center bg-slate-950 border border-amber-500/40 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="bg-amber-500/10 text-amber-500 w-16 h-16 rounded-full flex items-center justify-center text-3xl mx-auto mb-6">
+                    <i class="fa-solid fa-screwdriver-wrench animate-spin text-amber-400"></i>
+                </div>
+                <h3 class="text-2xl font-black text-white uppercase tracking-wide">SISTEM MAINTENANCE</h3>
+                <p class="text-xs text-slate-400 mt-3 leading-relaxed">
+                    Sistem saat ini sedang dalam pemeliharaan terjadwal oleh Super Administrator (Hafidzul). HP Karyawan dan Kantor Cabang tidak dapat mengakses dasbor untuk sementara waktu.
+                </p>
+
+                <!-- Form bypass Admin khusus di layar maintenance -->
+                <div v-if="showMaintenanceAdminLogin" class="mt-6 space-y-4 border-t border-slate-900 pt-6 text-left">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Sandi Super Admin (Hafidzul)</label>
+                    <div class="relative">
+                        <input
+                            type="password"
+                            v-model="masterPassword"
+                            placeholder="Masukkan sandi master"
+                            class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                            @keyup.enter="handleLoginMaster"
+                        />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button 
+                            @click="showMaintenanceAdminLogin = false"
+                            class="py-2.5 bg-slate-900 hover:bg-slate-850 text-slate-400 hover:text-white text-xs font-bold rounded-xl transition border border-slate-800 text-center"
+                        >
+                            Kembali
+                        </button>
+                        <button 
+                            @click="handleLoginMaster"
+                            class="py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs rounded-xl transition shadow-lg shadow-amber-950"
+                        >
+                            Masuk Sistem
+                        </button>
+                    </div>
+                </div>
+
+                <div v-else class="mt-6 space-y-4">
+                    <div class="p-3 bg-amber-950/20 border border-amber-900/50 rounded-xl text-amber-400 text-xs">
+                         Harap hubungi Super Admin untuk informasi lebih lanjut.
+                    </div>
+                    <button 
+                        @click="showMaintenanceAdminLogin = true"
+                        class="w-full py-2.5 bg-slate-900 hover:bg-slate-850 text-slate-400 hover:text-white text-xs font-bold rounded-xl transition border border-slate-800"
+                    >
+                        Login Khusus Super Admin (Hafidzul)
+                    </button>
+                </div>
+            </div>
+
+            <!-- STAGE 1: FORM LOGIN MULTI-AKSES (Ketika Tidak Maintenance) -->
+            <div v-else-if="currentView === 'login'" class="max-w-md w-full mx-auto py-8">
+                
+                <!-- SCREEN APABILA AKUN TERBLOKIR / BANNED (Menyediakan Form Pengajuan Banding Kembali) -->
+                <div v-if="bannedState.isTriggered" class="bg-slate-950 border border-rose-900 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-rose-500/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <div class="text-center mb-6">
+                        <div class="bg-rose-500/10 text-rose-400 w-14 h-14 rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
+                            <i class="fa-solid fa-lock animate-bounce"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-white">Akses Ditangguhkan</h3>
+                        <p class="text-rose-400 text-xs font-mono mt-1">ID: {{ bannedState.targetId }} ({{ bannedState.targetName }})</p>
+                    </div>
+
+                    <div class="bg-rose-950/30 border border-rose-900/50 p-4 rounded-2xl mb-6 text-xs text-rose-300 leading-relaxed">
+                        <strong class="text-white block mb-1">Alasan Penangguhan:</strong>
+                        "{{ bannedState.reason || 'Tidak ada alasan spesifik yang dicatat oleh Admin.' }}"
+                    </div>
+
+                    <div v-if="!bannedState.appealSubmitted" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1.5 uppercase">Ajukan Banding Kembali Ke Hafidzul</label>
+                            <textarea 
+                                v-model="bannedState.appealText"
+                                rows="3" 
+                                placeholder="Jelaskan alasan mengapa penangguhan Anda harus dicabut oleh admin..."
+                                class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-cyan-400"
+                            ></textarea>
+                        </div>
+                        <button 
+                            @click="submitAppealByVictim"
+                            class="w-full py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black rounded-xl text-xs transition-all hover:opacity-90"
+                        >
+                            KIRIM AJUAN BANDING
+                        </button>
+                    </div>
+                    <div v-else class="bg-emerald-950/40 border border-emerald-500/30 p-4 rounded-2xl text-center text-xs text-emerald-300">
+                        <i class="fa-solid fa-circle-check text-lg mb-1 block text-emerald-400"></i>
+                        Pengajuan banding Anda sudah berhasil dikirim! Mohon tunggu konfirmasi evaluasi dari Admin Hafidzul.
+                    </div>
+
+                    <button 
+                        @click="bannedState.isTriggered = false"
+                        class="w-full py-2 bg-transparent text-slate-500 hover:text-slate-300 text-xs font-bold transition mt-4"
+                    >
+                        Kembali ke Form Login
+                    </button>
+                </div>
+
+                <!-- LAYAR FORM LOGIN STANDAR -->
+                <div v-else class="bg-slate-950 border border-slate-800 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-40 h-40 bg-brand-blue/5 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="absolute bottom-0 left-0 w-40 h-40 bg-brand-purple/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <div class="text-center mb-8">
+                        <h2 class="text-2xl font-black tracking-tight text-white mb-2">
+                            Akses Presensionbanceh
+                        </h2>
+                        <p class="text-slate-400 text-xs leading-normal">
+                            Sesi tersimpan permanen kecuali Anda menekan tombol keluar.
+                        </p>
+                    </div>
+
+                    <!-- Switch Tipe Login (Karyawan / Kantor / Master Admin) -->
+                    <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl mb-6 border border-slate-800">
+                        <button
+                          type="button"
+                          @click="loginType = 'employee'"
+                          class="py-2 text-[10px] sm:text-xs font-bold rounded-lg transition-all"
+                          :class="loginType === 'employee' ? 'bg-gradient-to-r from-brand-blue to-cyan-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-slate-200'"
+                        >
+                          Karyawan
+                        </button>
+                        <button
+                          type="button"
+                          @click="loginType = 'office'"
+                          class="py-2 text-[10px] sm:text-xs font-bold rounded-lg transition-all"
+                          :class="loginType === 'office' ? 'bg-gradient-to-r from-brand-purple to-indigo-500 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'"
+                        >
+                          Kantor
+                        </button>
+                        <button
+                          type="button"
+                          @click="loginType = 'master'"
+                          class="py-2 text-[10px] sm:text-xs font-bold rounded-lg transition-all"
+                          :class="loginType === 'master' ? 'bg-gradient-to-r from-slate-700 to-slate-800 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'"
+                        >
+                          Super Admin
+                        </button>
+                    </div>
+
+                    <!-- Form Login Karyawan -->
+                    <form v-if="loginType === 'employee'" @submit.prevent="handleLoginEmployee" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                Nomor Karyawan (NK)
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              v-model="employeeNK"
+                              placeholder="Masukkan NK Anda"
+                              class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-brand-blue"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                Password
+                            </label>
+                            <input
+                              type="password"
+                              required
+                              v-model="employeePassword"
+                              placeholder="Masukkan sandi Anda"
+                              class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-brand-blue"
+                            />
+                        </div>
+                        <button
+                          type="submit"
+                          class="w-full py-3.5 bg-gradient-to-r from-brand-blue to-cyan-500 text-slate-950 rounded-xl text-sm font-black shadow-xl hover:from-cyan-400 hover:to-sky-400 transition transform active:scale-95"
+                        >
+                            Masuk Karyawan
+                        </button>
+                    </form>
+
+                    <!-- Form Login Kantor -->
+                    <form v-if="loginType === 'office'" @submit.prevent="handleLoginOffice" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                Nomor Registrasi Kantor (NK)
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              v-model="officeNK"
+                              placeholder="Masukkan NK Kantor"
+                              class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-brand-purple"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                Nomor Tanda Pengenal Kantor (NTP)
+                            </label>
+                            <input
+                              type="password"
+                              required
+                              v-model="officeNTP"
+                              placeholder="Masukkan NTP Kantor"
+                              class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-brand-purple"
+                            />
+                        </div>
+                        <button
+                          type="submit"
+                          class="w-full py-3.5 bg-gradient-to-r from-brand-purple to-indigo-600 text-white rounded-xl text-sm font-black shadow-xl hover:from-purple-500 hover:to-indigo-500 transition transform active:scale-95"
+                        >
+                            Masuk Panel Kantor
+                        </button>
+                    </form>
+
+                    <!-- Form Login Master Admin -->
+                    <form v-if="loginType === 'master'" @submit.prevent="handleLoginMaster" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                Sandi Super Admin (Hafidzul)
+                            </label>
+                            <input
+                              type="password"
+                              required
+                              v-model="masterPassword"
+                              placeholder="Masukkan sandi master"
+                              class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-slate-600"
+                            />
+                        </div>
+                        <button
+                          type="submit"
+                          class="w-full py-3.5 bg-gradient-to-r from-slate-700 to-slate-800 text-white rounded-xl text-sm font-black shadow-xl hover:from-slate-600 hover:to-slate-500 transition transform active:scale-95"
+                        >
+                            Bypass Super Admin
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- STAGE 2: EMPLOYEE DASHBOARD VIEW -->
+            <div v-if="currentView === 'dashboard' && currentUser && !currentUser.isMaster && !currentUser.isOffice" class="space-y-6">
+                
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                    
+                    <!-- Kiri: Profil & Status GPS HP -->
+                    <div class="lg:col-span-5 bg-slate-950 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between shadow-xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-brand-blue/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                        <div>
+                            <span class="text-[9px] uppercase font-bold tracking-widest text-brand-blue bg-brand-blue/10 px-2.5 py-1 rounded-md">
+                                PANEL PEKERJA AKTIF
+                            </span>
+
+                            <div class="mt-4 flex items-center gap-4">
+                                <div class="h-16 w-16 bg-gradient-to-tr from-brand-blue to-indigo-600 rounded-2xl flex items-center justify-center text-2xl font-black text-white shadow-md overflow-hidden border border-brand-blue/30">
+                                    <img v-if="currentUser.foto" :src="currentUser.foto" class="w-full h-full object-cover">
+                                    <span v-else>{{ currentUser.nama.charAt(0) }}</span>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-white leading-tight">{{ currentUser.nama }}</h3>
+                                    <p class="text-xs text-slate-400 mt-1 font-mono">NK: {{ currentUser.NK }}</p>
+                                    <p class="text-[10px] text-brand-blue font-semibold mt-1">Kantor: {{ myOfficeName }}</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-6 space-y-3 bg-slate-900/60 rounded-2xl p-4 border border-slate-800 text-xs">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-400">Aturan Presensi Kantor:</span>
+                                    <span class="px-2 py-0.5 rounded bg-brand-blue/15 text-brand-blue font-bold text-[10px]">
+                                        {{ myOfficeAttendanceMode === 'face_id' ? 'Wajib Live Face ID' : 'Tekan Tombol Saja' }}
+                                    </span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-400">Aturan Wilayah Lokasi:</span>
+                                    <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold text-[10px]">
+                                        {{ myOfficeSettings.requireLocation !== false ? 'Radius Koordinat Kantor (300m)' : 'Bebas Lokasi (Di mana saja)' }}
+                                    </span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-400">Alamat Kantor Anda:</span>
+                                    <span class="text-slate-200 font-medium text-right max-w-[180px] truncate">{{ myOfficeAddress }}</span>
+                                </div>
+                                <div class="flex justify-between items-center" v-if="currentUser.whatsapp">
+                                    <span class="text-slate-400">No. WhatsApp Anda:</span>
+                                    <span class="text-slate-200 font-mono font-bold">{{ currentUser.whatsapp }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Panel GPS HP Realtime -->
+                        <div class="mt-6 pt-5 border-t border-slate-800 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs font-bold text-slate-300">
+                                    <i class="fa-solid fa-satellite-dish text-brand-blue mr-1"></i> Lokasi GPS Anda
+                                </span>
+                                <button
+                                  @click="useRealGPS = !useRealGPS"
+                                  class="px-3 py-1 text-[10px] font-bold rounded-lg transition"
+                                  :class="useRealGPS ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'"
+                                >
+                                    {{ useRealGPS ? 'Akurasi GPS HP Aktif' : 'Gunakan Simulasi' }}
+                                </button>
+                            </div>
+
+                            <div class="bg-indigo-950/40 border border-indigo-900/60 text-slate-300 text-[11px] p-3 rounded-2xl space-y-2">
+                                <p class="font-bold text-white leading-normal">
+                                    Akses Sandbox Terbatas Iframe:
+                                </p>
+                                <button 
+                                    @click="openInNewTab"
+                                    class="w-full bg-brand-blue hover:bg-cyan-400 text-slate-950 font-black py-2 px-3 rounded-xl text-[10px] transition shadow-lg shadow-brand-blue/20"
+                                >
+                                    Buka Aplikasi di Tab Baru (GPS Lancar 100%)
+                                </button>
+                            </div>
+
+                            <!-- Koordinat Simulator manual jika GPS device mati -->
+                            <div v-if="!useRealGPS" class="grid grid-cols-2 gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  @click="simulateToMyOffice"
+                                  class="py-1 bg-slate-900 border border-slate-800 rounded text-[10px] text-teal-400 font-bold"
+                                >
+                                    Simulasikan Di Kantor
+                                </button>
+                                <button
+                                  type="button"
+                                  @click="simulateToHome"
+                                  class="py-1 bg-slate-900 border border-slate-800 rounded text-[10px] text-rose-400 font-bold"
+                                >
+                                    Simulasikan Di Rumah
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sisi Kanan: Area Absensi Face ID -->
+                    <div class="lg:col-span-7 bg-slate-950 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between shadow-xl">
+                        
+                        <div>
+                            <div class="flex justify-between items-center mb-6">
+                                <span class="text-[10px] uppercase font-bold tracking-widest text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-md">
+                                    Presensi Cerdas Biometrik
+                                </span>
+                                <span class="text-xs font-mono text-slate-300">{{ getFormattedDate() }}</span>
+                            </div>
+
+                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-6">
+                                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                                    <div>
+                                        <p class="text-xs text-slate-400">Jarak Anda ke Lokasi Kantor:</p>
+                                        <h4 class="text-3xl font-black text-white tracking-tight font-mono">
+                                            {{ getDistanceToOfficeString() }}
+                                        </h4>
+                                    </div>
+                                    <div>
+                                        <div v-if="myOfficeSettings.requireLocation === false" class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                            Bebas Lokasi Aktif
+                                        </div>
+                                        <div v-else-if="isWithinOfficeRadius()" class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                                            Area Sesuai
+                                        </div>
+                                        <div v-else class="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-3 py-1.5 rounded-full text-xs font-bold">
+                                            Diluar Jangkauan Kantor
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MODUL KAMERA PERSIAPAN JIKA WAJIB FOTO -->
+                        <div v-if="myOfficeAttendanceMode === 'face_id'" class="bg-slate-900 border border-slate-850 p-5 rounded-2xl mb-6 text-center">
+                            <i class="fa-solid fa-camera text-3xl text-brand-blue mb-2"></i>
+                            <h4 class="text-sm font-bold text-white">Sistem Kamera Siap</h4>
+                            <p class="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 leading-relaxed">
+                                Ketika Anda mengetuk salah satu tombol absen di bawah, jendela kamera akan terbuka secara dinamis untuk menjepret wajah Anda secara langsung.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <button
+                              @click="initiateAttendance('Masuk')"
+                              class="py-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-slate-950 font-black rounded-2xl shadow-lg transition-all transform active:scale-95 text-center text-xs tracking-wider uppercase"
+                            >
+                                <i class="fa-solid fa-clock-rotate-left mr-1"></i> ABSEN MASUK
+                            </button>
+                            <button
+                              @click="initiateAttendance('Pulang')"
+                              class="py-4 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black rounded-2xl shadow-lg transition-all transform active:scale-95 text-center text-xs tracking-wider uppercase"
+                            >
+                                <i class="fa-solid fa-right-from-bracket mr-1"></i> ABSEN PULANG
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel Riwayat Absensi Karyawan -->
+                <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-check text-brand-blue"></i>
+                        Riwayat Presensi Pribadi Anda
+                    </h3>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-900">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-850">
+                                    <th class="p-4">Tanggal / Jam</th>
+                                    <th class="p-4">Tipe</th>
+                                    <th class="p-4">Lokasi Absen</th>
+                                    <th class="p-4">Perangkat</th>
+                                    <th class="p-4">Metode Verifikasi</th>
+                                    <th class="p-4">Foto Verifikasi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm divide-y divide-slate-900 text-slate-300">
+                                <tr v-for="log in myAttendanceLogs" :key="log.timestamp" class="hover:bg-slate-900/30 transition">
+                                    <td class="p-4 font-mono">
+                                        <div class="font-bold text-white">{{ log.tanggal }}</div>
+                                        <div class="text-xs text-slate-400">{{ log.jam }} WIB</div>
+                                    </td>
+                                    <td class="p-4">
+                                        <span class="px-2 py-0.5 rounded text-xs font-bold" :class="log.tipe === 'Masuk' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'">
+                                            {{ log.tipe }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4 text-xs font-mono text-slate-400">
+                                        <span class="block">{{ log.koordinat }}</span>
+                                        <a v-if="log.koordinat" :href="'https://www.google.com/maps?q=' + log.koordinat" target="_blank" class="text-brand-blue hover:underline text-[10px] font-bold block mt-1">
+                                            <i class="fa-solid fa-map-location-dot"></i> Lihat Peta
+                                        </a>
+                                    </td>
+                                    <td class="p-4 text-xs text-sky-400">{{ log.perangkat }}</td>
+                                    <td class="p-4">
+                                        <span class="text-xs font-bold" :class="log.photoCaptured ? 'text-brand-blue' : 'text-slate-400'">
+                                            {{ log.photoCaptured ? 'Live Face Capture' : 'Sandi / Tombol' }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
+                                        <div class="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden shadow-md">
+                                            <img v-if="log.photoCaptured" :src="log.photoCaptured" class="w-full h-full object-cover">
+                                            <span v-else class="text-[9px] text-slate-600 block text-center mt-3">Tidak Ada</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="myAttendanceLogs.length === 0">
+                                    <td colspan="6" class="p-8 text-center text-slate-500">Belum ada riwayat absensi tercatat hari ini.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- STAGE 3: OFFICE ADMIN DASHBOARD VIEW (Panel Pengelola Kantor Cabang) -->
+            <div v-if="currentView === 'office' && currentUser && currentUser.isOffice" class="space-y-6">
+                
+                <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <span class="text-[9px] uppercase font-bold tracking-widest text-brand-purple bg-brand-purple/10 px-2.5 py-1 rounded-md">
+                            PANEL UTAMA KANTOR CABANG
+                        </span>
+                        <h2 class="text-2xl font-black tracking-tight text-white mt-2">
+                            {{ currentUser.nama }}
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Alamat: {{ currentUser.alamat }} | NK Kantor: {{ currentUser.NK }}
+                        </p>
+                        
+                        <!-- Real-time GPS koordinat pengunci untuk pengelola kantor -->
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <span class="text-xs bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-slate-300 font-mono flex items-center gap-1.5">
+                                <i class="fa-solid fa-location-dot text-brand-purple animate-pulse"></i>
+                                Lokasi Kantor: {{ myOfficeSettings.lat }}, {{ myOfficeSettings.lng }}
+                            </span>
+                            <button 
+                                @click="setOfficeLocationByRealGPS" 
+                                class="bg-brand-purple hover:bg-purple-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-brand-purple/20"
+                            >
+                                <i class="fa-solid fa-crosshairs"></i> Ambil GPS Asli HP Anda
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel Konfigurasi Kantor (Metode Absensi & Batasan Lokasi GPS) -->
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <!-- Mode Absensi Switch (Tekan Saja vs Face ID) -->
+                        <div class="flex items-center gap-3 bg-slate-900 border border-slate-850 p-3 rounded-2xl">
+                            <div>
+                                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Metode Verifikasi Absensi</p>
+                                <p class="text-xs text-brand-blue font-bold">{{ myOfficeSettings.attendanceMode === 'face_id' ? 'WAJIB LIVE FACE ID' : 'TEKAN TOMBOL SAJA' }}</p>
+                            </div>
+                            <button
+                              @click="toggleOfficeAttendanceMode"
+                              class="relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                              :class="myOfficeSettings.attendanceMode === 'face_id' ? 'bg-brand-blue' : 'bg-slate-700'"
+                            >
+                                <span
+                                  class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                                  :class="myOfficeSettings.attendanceMode === 'face_id' ? 'translate-x-7' : 'translate-x-0'"
+                                ></span>
+                            </button>
+                        </div>
+
+                        <!-- Mode Lokasi Switch (Wajib di Lokasi vs Bebas Lokasi) -->
+                        <div class="flex items-center gap-3 bg-slate-900 border border-slate-850 p-3 rounded-2xl">
+                            <div>
+                                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Batasan Lokasi GPS</p>
+                                <p class="text-xs text-indigo-400 font-bold">{{ myOfficeSettings.requireLocation !== false ? 'WAJIB DI LOKASI' : 'BEBAS LOKASI' }}</p>
+                            </div>
+                            <button
+                              @click="toggleOfficeLocationRestriction"
+                              class="relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                              :class="myOfficeSettings.requireLocation !== false ? 'bg-brand-purple' : 'bg-slate-700'"
+                            >
+                                <span
+                                  class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                                  :class="myOfficeSettings.requireLocation !== false ? 'translate-x-7' : 'translate-x-0'"
+                                ></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ALARM PENGINGAT 10 MENIT BATAS ABSENSI -->
+                <div class="bg-slate-950 border border-amber-500/40 rounded-3xl p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-amber-500 animate-ping"></span>
+                            <h3 class="text-sm font-bold text-white uppercase tracking-wider">
+                                Sistem Monitoring Alarm & Pengingat Absen (10 Menit Berakhir)
+                            </h3>
+                        </div>
+                        <span class="text-xs text-amber-400 font-mono font-bold bg-amber-500/10 px-2 py-1 rounded">
+                            Batas Waktu: {{ myOfficeSettings.jamSelesai || '17:00' }} WIB
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mb-4">
+                        Berikut adalah daftar karyawan Anda yang <strong class="text-rose-400">belum melakukan absensi masuk</strong> hari ini. Anda bisa mengirimkan peringatan darurat langsung ke WhatsApp pribadi mereka dengan cepat.
+                    </p>
+
+                    <div class="overflow-x-auto rounded-2xl border border-slate-900 bg-slate-900/40">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900/80 text-slate-400 text-xs font-bold uppercase border-b border-slate-850">
+                                    <th class="p-3">Nama Karyawan</th>
+                                    <th class="p-3 font-mono">NK</th>
+                                    <th class="p-3">No. WhatsApp</th>
+                                    <th class="p-3 text-center">Kirim Peringatan Darurat (10 Menit)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs divide-y divide-slate-900 text-slate-300">
+                                <tr v-for="emp in employeesNotCheckedInYet" :key="emp.NK" class="hover:bg-slate-900/30 transition">
+                                    <td class="p-3 font-bold text-white">{{ emp.nama }}</td>
+                                    <td class="p-3 font-mono text-slate-400">{{ emp.NK }}</td>
+                                    <td class="p-3 font-mono">{{ emp.whatsapp || '-' }}</td>
+                                    <td class="p-3 text-center">
+                                        <button 
+                                            @click="send10MinEmergencyWarning(emp)"
+                                            class="bg-rose-950/40 hover:bg-rose-900 border border-rose-800 text-rose-300 px-3 py-1.5 rounded-xl text-[10px] font-bold inline-flex items-center gap-1 transition"
+                                        >
+                                            <i class="fa-solid fa-triangle-exclamation animate-bounce"></i> Peringatan 10 Menit
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr v-if="employeesNotCheckedInYet.length === 0">
+                                    <td colspan="4" class="p-4 text-center text-emerald-400 font-bold">
+                                        <i class="fa-solid fa-circle-check mr-1"></i> Semua Karyawan Telah Melakukan Absensi Hari Ini!
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sub Tab Menu Kantor -->
+                <div class="flex gap-2 border-b border-slate-800 pb-1">
+                    <button
+                      @click="officeTab = 'employees'"
+                      class="px-5 py-3 text-xs font-bold rounded-xl transition flex items-center gap-2"
+                      :class="officeTab === 'employees' ? 'bg-gradient-to-r from-brand-purple to-indigo-600 text-white shadow' : 'bg-slate-950 hover:bg-slate-900 text-slate-400 border border-slate-850'"
+                    >
+                        <i class="fa-solid fa-users"></i> Registrasi & Monitoring Karyawan
+                    </button>
+                    <button
+                      @click="officeTab = 'reports'"
+                      class="px-5 py-3 text-xs font-bold rounded-xl transition flex items-center gap-2"
+                      :class="officeTab === 'reports' ? 'bg-gradient-to-r from-brand-purple to-indigo-600 text-white shadow' : 'bg-slate-950 hover:bg-slate-900 text-slate-400 border border-slate-850'"
+                    >
+                        <i class="fa-solid fa-clock"></i> Riwayat Presensi & Log Face ID
+                    </button>
+                </div>
+
+                <!-- SUB TAB KANTOR: EMPLOYEES (Registrasi & Monitoring) -->
+                <div v-if="officeTab === 'employees'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- Form Registrasi Karyawan Kantor -->
+                    <div class="lg:col-span-4 bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                        <h3 class="text-base font-bold text-white">Daftarkan Karyawan Baru</h3>
+                        <p class="text-xs text-slate-400 leading-normal">
+                            Data pendaftaran akan terikat secara tempat bekerja kantor Anda.
+                        </p>
+
+                        <form @submit.prevent="handleRegisterEmployeeByOffice" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Nama Lengkap</label>
+                                <input type="text" required v-model="newEmpName" placeholder="Contoh: Budi Santoso" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-purple">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Nomor Karyawan (NK)</label>
+                                <input type="text" required v-model="newEmpNK" placeholder="Contoh: 1001" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-purple font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Nomor WhatsApp Aktif</label>
+                                <input type="text" required v-model="newEmpWA" placeholder="Contoh: 6281234567890" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-purple font-mono">
+                                <span class="text-[9px] text-slate-500">Mulai dengan kode negara tanpa spasi/simbol (misal 628...)</span>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Alamat Domisili</label>
+                                <input type="text" required v-model="newEmpAddress" placeholder="Contoh: Jl. Banda Aceh No.5" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-purple">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Password Login Karyawan</label>
+                                <input type="password" required v-model="newEmpPassword" placeholder="Sandi minimal 4 digit" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-purple">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-2">Upload Foto Wajah (Face ID)</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="file" accept="image/*" @change="handleEmployeePhotoUpload" class="hidden" id="employee-photo-file">
+                                    <label for="employee-photo-file" class="cursor-pointer bg-slate-900 hover:bg-slate-850 border border-slate-800 text-xs px-4 py-2.5 rounded-xl font-bold text-slate-300 flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-camera"></i> Pilih File Wajah
+                                    </label>
+                                    <div v-if="newEmpPhoto" class="w-10 h-10 rounded-lg overflow-hidden border border-brand-blue">
+                                        <img :src="newEmpPhoto" class="w-full h-full object-cover">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-gradient-to-r from-brand-purple to-indigo-600 hover:from-brand-purple hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg transition">
+                                Daftarkan Pekerja
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Monitoring Karyawan Terdaftar di Kantor Terkait -->
+                    <div class="lg:col-span-8 bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-base font-bold text-white mb-4">Daftar Karyawan Terdaftar & Pengingat Absen</h3>
+                            <div class="overflow-x-auto rounded-2xl border border-slate-900">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-900 text-slate-400 text-xs font-bold uppercase border-b border-slate-850">
+                                            <th class="p-4">Foto Wajah</th>
+                                            <th class="p-4">Nama (NK)</th>
+                                            <th class="p-4">WhatsApp</th>
+                                            <th class="p-4">Alamat / Status</th>
+                                            <th class="p-4">Terakhir Login / Posisi</th>
+                                            <th class="p-4 text-center">Aksi / Unduh</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="text-xs divide-y divide-slate-900 text-slate-300">
+                                        <tr v-for="emp in myOfficeEmployees" :key="emp.NK" class="hover:bg-slate-900/40 transition">
+                                            <td class="p-4">
+                                                <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-850 overflow-hidden shadow-sm">
+                                                    <img v-if="emp.foto" :src="emp.foto" class="w-full h-full object-cover">
+                                                    <span v-else class="text-[9px] text-slate-600 block text-center mt-2.5">Belum Ada</span>
+                                                </div>
+                                            </td>
+                                            <td class="p-4 font-bold text-white">
+                                                <div>{{ emp.nama }}</div>
+                                                <div class="font-mono text-slate-500 mt-0.5">NK: {{ emp.NK }}</div>
+                                            </td>
+                                            <td class="p-4 font-mono">{{ emp.whatsapp || '-' }}</td>
+                                            <td class="p-4">
+                                                <div class="text-slate-300">{{ emp.alamat || 'Tidak Terisi' }}</div>
+                                                <div class="mt-1">
+                                                    <span v-if="emp.isBanned" class="px-1.5 py-0.5 bg-rose-950 border border-rose-800 text-rose-400 font-bold rounded text-[9px] uppercase">
+                                                        Suspended
+                                                    </span>
+                                                    <span v-else class="px-1.5 py-0.5 bg-emerald-950 border border-emerald-800 text-emerald-400 font-bold rounded text-[9px] uppercase">
+                                                        Aktif
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td class="p-4 font-mono">
+                                                <span class="block text-cyan-400 font-bold text-[10px]">{{ emp.lastDevice || 'Belum Login' }}</span>
+                                                <span class="block text-slate-400 text-[9px] mt-0.5" v-if="emp.lastLogin">{{ formatUnixTime(emp.lastLogin) }}</span>
+                                                <span class="block text-[9px] text-slate-500 font-bold mt-1" v-if="emp.lastCoordinates">Pos: {{ emp.lastCoordinates }}</span>
+                                            </td>
+                                            <td class="p-4">
+                                                <div class="flex flex-col gap-1.5 items-center justify-center">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <!-- WhatsApp Reminder Button -->
+                                                        <button 
+                                                            @click="sendWhatsAppReminder(emp)"
+                                                            class="bg-emerald-950 hover:bg-emerald-900 border border-emerald-800 text-emerald-400 px-2 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1 transition"
+                                                            title="Kirim Pesan Teguran Belum Absen"
+                                                        >
+                                                            <i class="fa-brands fa-whatsapp text-xs"></i> Ingatkan
+                                                        </button>
+
+                                                        <button @click="handleDeleteEmployeeByOffice(emp.NK)" class="bg-rose-950/40 border border-rose-900 hover:bg-rose-900 text-rose-300 p-1.5 rounded-xl text-xs">
+                                                            <i class="fa-solid fa-trash-can"></i>
+                                                        </button>
+                                                    </div>
+                                                    
+                                                    <!-- Unduh Foto Face ID Asli -->
+                                                    <a 
+                                                        v-if="emp.foto"
+                                                        :href="emp.foto" 
+                                                        :download="emp.nama + '_FaceID_Registered.jpg'"
+                                                        class="w-full bg-indigo-950/40 hover:bg-indigo-900 border border-indigo-800 text-indigo-300 py-1 px-2 rounded-lg text-[10px] font-bold text-center block transition"
+                                                    >
+                                                        <i class="fa-solid fa-download"></i> Unduh Wajah
+                                                    </a>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr v-if="myOfficeEmployees.length === 0">
+                                            <td colspan="6" class="p-8 text-center text-slate-500 font-medium">Belum ada karyawan yang diregistrasikan di kantor Anda.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB TAB KANTOR: REPORTS (Riwayat Presensi & Log Face ID Kantor) -->
+                <div v-if="officeTab === 'reports'" class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <h3 class="text-base font-bold text-white mb-4">Laporan Kehadiran Karyawan (Khusus Kantor Anda)</h3>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-900">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-slate-400 text-xs font-bold uppercase border-b border-slate-850">
+                                    <th class="p-4">Pegawai (NK)</th>
+                                    <th class="p-4">Tanggal / Waktu</th>
+                                    <th class="p-4">Tipe Absen</th>
+                                    <th class="p-4">Lokasi Absen</th>
+                                    <th class="p-4">Jarak</th>
+                                    <th class="p-4">Deteksi Perangkat</th>
+                                    <th class="p-4">Face ID Verification</th>
+                                    <th class="p-4 text-center">Tindakan Admin</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs divide-y divide-slate-900 text-slate-300">
+                                <tr v-for="log in myOfficeAttendanceLogs" :key="log.timestamp" class="hover:bg-slate-900/40 transition">
+                                    <td class="p-4 font-bold text-white">{{ log.nama }} ({{ log.NK }})</td>
+                                    <td class="p-4 font-mono">{{ log.tanggal }} @ {{ log.jam }} WIB</td>
+                                    <td class="p-4">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="log.tipe === 'Masuk' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'">
+                                            {{ log.tipe }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4 font-mono text-slate-400">
+                                        <span class="block">{{ log.koordinat }}</span>
+                                        <a :href="'https://www.google.com/maps?q=' + log.koordinat" target="_blank" class="text-brand-blue hover:underline text-[9px] font-bold block mt-1">
+                                            <i class="fa-solid fa-map-location-dot"></i> Lihat Peta
+                                        </a>
+                                    </td>
+                                    <td class="p-4 font-mono">{{ log.jarak }}</td>
+                                    <td class="p-4 text-cyan-400">{{ log.perangkat }}</td>
+                                    <td class="p-4">
+                                        <div class="flex items-center gap-2">
+                                            <div class="w-10 h-10 rounded overflow-hidden border border-brand-blue shadow-sm shrink-0">
+                                                <img v-if="log.photoCaptured" :src="log.photoCaptured" class="w-full h-full object-cover">
+                                                <span v-else class="text-[9px] text-slate-600 block text-center mt-2.5">No Face</span>
+                                            </div>
+                                            <div class="flex flex-col gap-1">
+                                                <span class="text-[10px] font-bold text-brand-blue" v-if="log.photoCaptured">
+                                                    Lolos Face ID
+                                                </span>
+                                                <!-- Unduh Tangkapan Foto Log -->
+                                                <a 
+                                                    v-if="log.photoCaptured"
+                                                    :href="log.photoCaptured"
+                                                    :download="log.nama + '_' + log.tanggal + '_FaceID_Log.jpg'"
+                                                    class="text-[9px] bg-indigo-950 hover:bg-indigo-900 border border-indigo-800 text-indigo-300 px-1 rounded text-center transition block"
+                                                >
+                                                    <i class="fa-solid fa-download"></i> Unduh
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="p-4 text-center">
+                                        <!-- ADMIN / KANTOR KIRIM NOTIFIKASI MANUAL -->
+                                        <button 
+                                            @click="sendManualWAConfirmation(log)"
+                                            class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-3 py-1.5 rounded-lg text-[10px] uppercase shadow shadow-emerald-950/20 inline-flex items-center gap-1 transition"
+                                        >
+                                            <i class="fa-brands fa-whatsapp text-xs"></i> Kirim WA Sukses
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr v-if="myOfficeAttendanceLogs.length === 0">
+                                    <td colspan="8" class="p-8 text-center text-slate-500">Belum ada riwayat presensi tercatat di kantor Anda.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- STAGE 4: MASTER ADMIN DASHBOARD VIEW (Hafidzul Super Administrator) -->
+            <div v-if="currentView === 'admin' && currentUser && currentUser.isMaster" class="space-y-6">
+                
+                <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <span class="text-[9px] uppercase font-bold tracking-widest text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md">
+                            PORTAL UTAMA SUPER ADMINISTRATOR
+                        </span>
+                        <h2 class="text-2xl font-black text-white mt-2">Hafidzul Control Center</h2>
+                        <p class="text-xs text-slate-400 mt-1">Gunakan panel ini untuk mengonfigurasi kantor, memoderasi akun, mengevaluasi permohonan banding, dan mengaktifkan maintenance.</p>
+                    </div>
+
+                    <!-- CONTROL PANEL MODE MAINTENANCE REALTIME -->
+                    <div class="flex items-center gap-3 bg-slate-900 border border-slate-850 p-4 rounded-2xl">
+                        <div>
+                            <p class="text-xs font-bold text-amber-400 uppercase tracking-wider">Aktifkan Maintenance Mode</p>
+                            <p class="text-[10px] text-slate-400">HP Karyawan & Kantor akan dibatalkan/ditolak login</p>
+                        </div>
+                        <button
+                          @click="toggleSystemMaintenance"
+                          class="relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                          :class="systemMaintenanceActive ? 'bg-amber-500' : 'bg-slate-700'"
+                        >
+                            <span
+                              class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                              :class="systemMaintenanceActive ? 'translate-x-7' : 'translate-x-0'"
+                            ></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sub Tab Master Admin -->
+                <div class="flex gap-2 border-b border-slate-800 pb-1">
+                    <button
+                      @click="masterTab = 'offices'"
+                      class="px-5 py-3 text-xs font-bold rounded-xl transition flex items-center gap-2"
+                      :class="masterTab === 'offices' ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 shadow' : 'bg-slate-950 hover:bg-slate-900 text-slate-400 border border-slate-850'"
+                    >
+                        <i class="fa-solid fa-building-circle-gear"></i> Kelola Kantor Cabang
+                    </button>
+                    <button
+                      @click="masterTab = 'employees'"
+                      class="px-5 py-3 text-xs font-bold rounded-xl transition flex items-center gap-2"
+                      :class="masterTab === 'employees' ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 shadow' : 'bg-slate-950 hover:bg-slate-900 text-slate-400 border border-slate-850'"
+                    >
+                        <i class="fa-solid fa-users-gear"></i> Penangguhan & Banding
+                    </button>
+                </div>
+
+                <!-- SUB TAB MASTER: OFFICES -->
+                <div v-if="masterTab === 'offices'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- Form Registrasi Kantor Baru & Setelan No. WA Hafidzul -->
+                    <div class="lg:col-span-4 space-y-6">
+                        
+                        <!-- SETTING WHATSAPP HAFIDZUL -->
+                        <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                            <h3 class="text-base font-bold text-white">Nomor WhatsApp Admin (Hafidzul)</h3>
+                            <p class="text-[11px] text-slate-400">Penerima notifikasi otomatis laporan absensi karyawan seluruh kantor cabang.</p>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-1">No. WhatsApp Anda</label>
+                                <input 
+                                    type="text" 
+                                    v-model="adminWANumber" 
+                                    placeholder="Contoh: 6282274431234"
+                                    class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
+                                >
+                            </div>
+                            <button 
+                                @click="saveAdminWANumber"
+                                class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs rounded-xl shadow-md transition"
+                            >
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan No. WhatsApp
+                            </button>
+                        </div>
+
+                        <!-- REGISTER KANTOR BARU -->
+                        <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                            <h3 class="text-base font-bold text-white">Registrasikan Kantor Baru</h3>
+                            <p class="text-xs text-slate-400 leading-normal">Registrasikan parameter kantor baru beserta kredensial administrator cabangnya.</p>
+
+                            <form @submit.prevent="handleRegisterOfficeByMaster" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-400 mb-1">Nama Kantor Cabang</label>
+                                    <input type="text" required v-model="newOfficeName" placeholder="Contoh: Kantor Cabang Aceh" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-400 mb-1">Alamat Fisik Kantor</label>
+                                    <input type="text" required v-model="newOfficeAddress" placeholder="Contoh: Jl. Diponegoro No.10" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-400 mb-1">Nomor Registrasi Kantor (NK)</label>
+                                    <input type="text" required v-model="newOfficeNK" placeholder="Contoh: OF-101" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-400 mb-1">Nomor Tanda Pengenal Kantor (NTP)</label>
+                                    <input type="password" required v-model="newOfficeNTP" placeholder="Sandi minimal 4 digit" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 mb-1">Latitude Kantor</label>
+                                        <input type="number" step="0.000001" required v-model.number="newOfficeLat" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 mb-1">Longitude Kantor</label>
+                                        <input type="number" step="0.000001" required v-model.number="newOfficeLng" class="w-full bg-slate-900 border border-slate-850 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition">
+                                    Daftarkan Kantor Cabang
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Database Kantor Terdaftar -->
+                    <div class="lg:col-span-8 bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-base font-bold text-white mb-4">Database Kantor Terdaftar (Platform Global)</h3>
+                            <div class="overflow-x-auto rounded-2xl border border-slate-900">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-900 text-slate-400 text-xs font-bold uppercase border-b border-slate-850">
+                                            <th class="p-4">NK Kantor</th>
+                                            <th class="p-4">Nama Cabang</th>
+                                            <th class="p-4">Alamat / Status</th>
+                                            <th class="p-4">NTP (Sandi)</th>
+                                            <th class="p-4">Titik Koordinat</th>
+                                            <th class="p-4 text-center">Moderasi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="text-xs divide-y divide-slate-900 text-slate-300">
+                                        <tr v-for="off in offices" :key="off.NK" class="hover:bg-slate-900/40 transition" :class="{'bg-rose-950/20': off.isBanned}">
+                                            <td class="p-4 font-mono font-bold text-brand-blue">{{ off.NK }}</td>
+                                            <td class="p-4 font-bold text-white">{{ off.nama }}</td>
+                                            <td class="p-4">
+                                                <div class="text-slate-300 mb-1">{{ off.alamat }}</div>
+                                                <div v-if="off.isBanned" class="text-rose-400 font-bold">
+                                                    <span class="px-1.5 py-0.5 bg-rose-950 border border-rose-800 rounded text-[9px] uppercase">Suspended</span>
+                                                    <span class="block text-[10px] font-normal mt-1 text-rose-300 font-mono">Alasan: "{{ off.bannedReason }}"</span>
+                                                </div>
+                                                <span v-else class="px-1.5 py-0.5 bg-emerald-950 border border-emerald-800 text-emerald-400 font-bold rounded text-[9px] uppercase">Aktif</span>
+                                            </td>
+                                            <td class="p-4 font-mono">{{ off.NTP }}</td>
+                                            <td class="p-4 font-mono text-slate-400">
+                                                <span>{{ off.lat }}, {{ off.lng }}</span>
+                                                <a :href="'https://www.google.com/maps?q=' + off.lat + ',' + off.lng" target="_blank" class="block text-brand-blue hover:underline text-[9px] font-bold mt-1">
+                                                    <i class="fa-solid fa-map-location-dot"></i> Lihat Peta
+                                                </a>
+                                            </td>
+                                            <td class="p-4">
+                                                <div class="flex items-center justify-center gap-2">
+                                                    <!-- Toggle Ban Kantor -->
+                                                    <button 
+                                                        v-if="!off.isBanned"
+                                                        @click="openBanModal('office', off.NK)" 
+                                                        class="bg-rose-950/40 border border-rose-900 hover:bg-rose-900 text-rose-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                                                    >
+                                                        <i class="fa-solid fa-user-slash"></i> Ban
+                                                    </button>
+                                                    <button 
+                                                        v-else
+                                                        @click="handleUnbanAction('office', off.NK)" 
+                                                        class="bg-emerald-950/40 border border-emerald-900 hover:bg-emerald-900 text-emerald-300 px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                                                    >
+                                                        <i class="fa-solid fa-user-shield"></i> Unban
+                                                    </button>
+
+                                                    <button @click="handleDeleteOfficeByMaster(off.NK)" class="bg-slate-900 border border-slate-850 hover:bg-slate-800 text-rose-400 p-1.5 rounded-lg">
+                                                        <i class="fa-solid fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr v-if="offices.length === 0">
+                                            <td colspan="6" class="p-8 text-center text-slate-500">Belum ada kantor terdaftar. Registrasikan satu kantor di samping.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB TAB MASTER: EMPLOYEES & BANDING EVALUATION -->
+                <div v-if="masterTab === 'employees'" class="space-y-6">
+                    
+                    <!-- TABEL EVALUASI PENGAJUAN BANDING MASUK (Hanya Admin Hafidzul yang Bisa Melihat & Mengubah) -->
+                    <div class="bg-slate-950 border border-emerald-900/40 rounded-3xl p-6 shadow-xl">
+                        <div class="flex items-center gap-2 mb-4">
+                            <span class="bg-emerald-500/10 text-emerald-400 w-8 h-8 rounded-full flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                            </span>
+                            <h3 class="text-base font-bold text-white">Daftar Pengajuan Banding Karyawan & Kantor</h3>
+                        </div>
+                        
+                        <div class="overflow-x-auto rounded-2xl border border-slate-900">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900 text-slate-400 text-xs font-bold uppercase border-b border-slate-850">
+                                        <th class="p-4">Tanggal Pengajuan</th>
+                                        <th class="p-4">Nama Pelapor / Instansi (NK)</th>
+                                        <th class="p-4">Tipe Pemblokiran</th>
+                                        <th class="p-4">Alasan Keberatan / Banding</th>
+                                        <th class="p-4 text-center">Tindakan Evaluasi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs divide-y divide-slate-900 text-slate-300">
+                                    <tr v-for="app in appeals" :key="app.id" class="hover:bg-slate-900/40 transition">
+                                        <td class="p-4 font-mono">{{ formatUnixTime(app.timestamp) }}</td>
+                                        <td class="p-4 font-bold text-white">{{ app.nama }} (NK: {{ app.NK }})</td>
+                                        <td class="p-4">
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" :class="app.tipe === 'employee' ? 'bg-amber-500/10 text-amber-400' : 'bg-brand-purple/10 text-brand-purple'">
+                                                {{ app.tipe === 'employee' ? 'Karyawan' : 'Kantor' }}
+                                            </span>
+                                        </td>
+                                        <td class="p-4 italic text-slate-300 font-mono">"{{ app.alasanBanding }}"</td>
+                                        <td class="p-4 text-center">
+                                            <button 
+                                                @click="approveAppealAction(app)"
+                                                class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-3 py-1.5 rounded-lg text-[10px] uppercase shadow-lg shadow-emerald-950/20"
+                                            >
+                                                Terima (Unban)
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="appeals.length === 0">
+                                        <td colspan="5" class="p-8 text-center text-slate-500">Tidak ada pengajuan banding yang masuk saat ini.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- DATABASE KARYAWAN GLOBAL -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                        <h3 class="text-base font-bold text-white mb-4">Database Karyawan Global & Manajemen Suspended</h3>
+                        <div class="overflow-x-auto rounded-2xl border border-slate-900">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900 text-slate-400 text-xs font-bold uppercase border-b border-slate-850">
+                                        <th class="p-4">Wajah</th>
+                                        <th class="p-4">NK Karyawan</th>
+                                        <th class="p-4">Nama Lengkap</th>
+                                        <th class="p-4">WhatsApp</th>
+                                        <th class="p-4">Instansi Cabang</th>
+                                        <th class="p-4">Status / Alasan Banned</th>
+                                        <th class="p-4">Sandi</th>
+                                        <th class="p-4">Log Terakhir</th>
+                                        <th class="p-4 text-center">Moderasi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs divide-y divide-slate-900 text-slate-300">
+                                    <tr v-for="emp in employees" :key="emp.NK" class="hover:bg-slate-900/40 transition" :class="{'bg-rose-950/10': emp.isBanned}">
+                                        <td class="p-4">
+                                            <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-850 overflow-hidden shadow-sm">
+                                                <img v-if="emp.foto" :src="emp.foto" class="w-full h-full object-cover">
+                                                <span v-else class="text-[9px] text-slate-600 block text-center mt-2.5">No Profile</span>
+                                            </div>
+                                        </td>
+                                        <td class="p-4 font-mono font-bold">{{ emp.NK }}</td>
+                                        <td class="p-4 font-bold text-white">{{ emp.nama }}</td>
+                                        <td class="p-4 font-mono">{{ emp.whatsapp || '-' }}</td>
+                                        <td class="p-4 text-indigo-400 font-bold">{{ getOfficeNameById(emp.officeId) }}</td>
+                                        <td class="p-4">
+                                            <div v-if="emp.isBanned">
+                                                <span class="px-1.5 py-0.5 bg-rose-950 border border-rose-800 text-rose-400 font-bold rounded text-[9px] uppercase">Suspended</span>
+                                                <p class="text-[10px] text-rose-300 mt-1 font-mono">"{{ emp.bannedReason }}"</p>
+                                            </div>
+                                            <span v-else class="px-1.5 py-0.5 bg-emerald-950 border border-emerald-800 text-emerald-400 font-bold rounded text-[9px] uppercase">Aktif</span>
+                                        </td>
+                                        <td class="p-4 font-mono">{{ emp.password }}</td>
+                                        <td class="p-4 font-mono text-[10px]">
+                                            <div class="text-cyan-400">{{ emp.lastDevice || 'Belum Login' }}</div>
+                                            <div v-if="emp.lastLogin" class="text-slate-400">{{ formatUnixTime(emp.lastLogin) }}</div>
+                                        </td>
+                                        <td class="p-4 text-center">
+                                            <div class="flex flex-col gap-1 items-center justify-center">
+                                                <button 
+                                                    v-if="!emp.isBanned"
+                                                    @click="openBanModal('employee', emp.NK)" 
+                                                    class="bg-rose-950/40 border border-rose-900 hover:bg-rose-900 text-rose-300 px-3 py-1.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1"
+                                                >
+                                                    <i class="fa-solid fa-user-slash"></i> Banned
+                                                </button>
+                                                <button 
+                                                    v-else
+                                                    @click="handleUnbanAction('employee', emp.NK)" 
+                                                    class="bg-emerald-950/40 border border-emerald-900 hover:bg-emerald-900 text-emerald-300 px-3 py-1.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1"
+                                                >
+                                                    <i class="fa-solid fa-user-shield"></i> Lepas Ban
+                                                </button>
+                                                
+                                                <!-- Unduh Profil Face ID -->
+                                                <a 
+                                                    v-if="emp.foto"
+                                                    :href="emp.foto"
+                                                    :download="emp.nama + '_FaceID_MasterRecord.jpg'"
+                                                    class="bg-slate-900 hover:bg-slate-800 border border-slate-750 text-slate-300 py-1 px-2 rounded text-[9px] text-center block transition"
+                                                >
+                                                    <i class="fa-solid fa-download"></i> Unduh Wajah
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="employees.length === 0">
+                                        <td colspan="9" class="p-8 text-center text-slate-500 font-medium">Belum ada karyawan terdaftar global.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </main>
+
+        <!-- Kaki Halaman (Footer) -->
+        <footer class="bg-slate-950 border-t border-slate-900 py-6 mt-12">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-500 text-xs">
+                <div>
+                    <span class="font-semibold text-slate-400">Presensionbanceh Platform</span> &copy; 2026. Dikembangkan untuk Keamanan Tinggi & Akurasi Multi Kantor.
+                </div>
+                <div class="flex gap-4">
+                    <span class="hover:text-slate-300 transition cursor-pointer">Syarat & Ketentuan</span>
+                    <span>&bull;</span>
+                    <span class="hover:text-slate-300 transition cursor-pointer">Hubungi Developer</span>
+                </div>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        const appId = 'presensionbanceh-cloud-v1'; 
+        
+        // Integrasi Firebase SDK Proyek: Presension Milik Hafidzul
+        const firebaseConfig = {
+            apiKey: "AIzaSyAE400BRmvxTQUQHTyy_0GDjeE_csLD8Bc",
+            authDomain: "presension-5513d.firebaseapp.com",
+            projectId: "presension-5513d",
+            storageBucket: "presension-5513d.firebasestorage.app",
+            messagingSenderId: "584286619302",
+            appId: "1:584286619302:web:354b2dafe44181ebaf1667"
+        };
+
+        let db = null;
+        let auth = null;
+        let firebaseReady = false;
+
+        if (window.firebase && firebaseConfig && firebaseConfig.apiKey) {
+            try {
+                const app = firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore(app);
+                auth = firebase.auth(app);
+                firebaseReady = true;
+                console.log("Firebase sukses diaktifkan pada path /artifacts/" + appId);
+            } catch (err) {
+                console.error("Gagal inisialisasi Firebase:", err);
+            }
+        }
+
+        const { createApp, ref, computed, watch, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                // State Manajemen Multi Kantor & Karyawan
+                const offices = ref([]);
+                const employees = ref([]);
+                const attendanceLogs = ref([]);
+                const appeals = ref([]); // Menyimpan pengajuan banding dari cloud
+                
+                // State Pengguna Aktif & Tampilan
+                const currentUser = ref(null);
+                const currentView = ref('login');
+                const loginType = ref('employee'); // 'employee', 'office', 'master'
+                const officeTab = ref('employees'); // 'employees', 'reports'
+                const masterTab = ref('offices'); // 'offices', 'employees'
+                const toasts = ref([]);
+                const connectionStatus = ref('offline');
+
+                // Master Admin WA Setting & Maintenance Status
+                const adminWANumber = ref('6282274431234'); // Default WhatsApp Hafidzul
+                const systemMaintenanceActive = ref(false);
+
+                // Input Form Login
+                const employeeNK = ref('');
+                const employeePassword = ref('');
+                const officeNK = ref('');
+                const officeNTP = ref('');
+                const masterPassword = ref('');
+
+                // Input Registrasi Kantor (Master Admin Panel)
+                const newOfficeName = ref('');
+                const newOfficeAddress = ref('');
+                const newOfficeNK = ref('');
+                const newOfficeNTP = ref('');
+                const newOfficeLat = ref(5.5617);
+                const newOfficeLng = ref(95.3190);
+
+                // Input Registrasi Karyawan (Kantor Panel)
+                const newEmpName = ref('');
+                const newEmpNK = ref('');
+                const newEmpWA = ref('');
+                const newEmpAddress = ref('');
+                const newEmpPassword = ref('');
+                const newEmpPhoto = ref('');
+
+                // GPS & Koordinat Simulator
+                const userCoords = ref({ lat: 5.5618, lng: 95.3191 });
+                const useRealGPS = ref(true);
+                let gpsWatcherId = null;
+
+                // State Biometrik Face ID Live Capture (Wajib Foto)
+                const faceCapture = ref({
+                    isOpen: false,
+                    isCaptured: false,
+                    capturedData: null,
+                    pendingType: null, // 'Masuk' or 'Pulang'
+                    stream: null
+                });
+
+                // State Banned Screen & Appeals form
+                const bannedState = ref({
+                    isTriggered: false,
+                    targetType: '', // 'employee' or 'office'
+                    targetId: '',
+                    targetName: '',
+                    reason: '',
+                    appealText: '',
+                    appealSubmitted: false
+                });
+
+                // State Banned Modal
+                const banModal = ref({
+                    isOpen: false,
+                    targetType: '', // 'office' or 'employee'
+                    targetId: '',
+                    reason: ''
+                });
+
+                const confirmModal = ref({
+                    isOpen: false,
+                    title: '',
+                    message: '',
+                    onConfirm: null
+                });
+
+                // Status Form Login bypass Admin saat maintenance
+                const showMaintenanceAdminLogin = ref(false);
+
+                const detectDevice = () => {
+                    const ua = navigator.userAgent;
+                    let os = "Unknown Device";
+                    if (/android/i.test(ua)) os = "Android Mobile";
+                    else if (/iphone|ipad/i.test(ua)) os = "iOS Apple Device";
+                    else if (/windows/i.test(ua)) os = "Windows PC";
+                    else if (/macintosh/i.test(ua)) os = "macOS Workstation";
+                    else if (/linux/i.test(ua)) os = "Linux Machine";
+                    return os;
+                };
+
+                const showToast = (type, message) => {
+                    const id = Date.now();
+                    toasts.value.push({ id, type, message });
+                    setTimeout(() => {
+                        toasts.value = toasts.value.filter((t) => t.id !== id);
+                    }, 4000);
+                };
+
+                const triggerConfirm = (title, message, callback) => {
+                    confirmModal.value.title = title;
+                    confirmModal.value.message = message;
+                    confirmModal.value.onConfirm = callback;
+                    confirmModal.value.isOpen = true;
+                };
+
+                const executeConfirm = () => {
+                    if (confirmModal.value.onConfirm) {
+                        confirmModal.value.onConfirm();
+                    }
+                    confirmModal.value.isOpen = false;
+                };
+
+                const formatUnixTime = (timestamp) => {
+                    if (!timestamp) return '-';
+                    const date = new Date(timestamp);
+                    return date.toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    }) + ' WIB';
+                };
+
+                // Mendapatkan Kantor Karyawan
+                const myOfficeSettings = computed(() => {
+                    if (!currentUser.value) return {};
+                    if (currentUser.value.isOffice) {
+                        return offices.value.find(off => off.NK === currentUser.value.NK) || {};
+                    }
+                    const emp = employees.value.find(e => e.NK === currentUser.value.NK);
+                    if (!emp) return {};
+                    return offices.value.find(off => off.NK === emp.officeId) || {};
+                });
+
+                const myOfficeName = computed(() => myOfficeSettings.value.nama || 'Tidak Terdaftar');
+                const myOfficeAddress = computed(() => myOfficeSettings.value.alamat || 'Tidak Terdaftar');
+                const myOfficeAttendanceMode = computed(() => myOfficeSettings.value.attendanceMode || 'tekan');
+
+                // Filter data multi-tenant kantor
+                const myOfficeEmployees = computed(() => {
+                    if (!currentUser.value || !currentUser.value.isOffice) return [];
+                    return employees.value.filter(emp => emp.officeId === currentUser.value.NK);
+                });
+
+                const myOfficeAttendanceLogs = computed(() => {
+                    if (!currentUser.value || !currentUser.value.isOffice) return [];
+                    return attendanceLogs.value.filter(log => log.officeId === currentUser.value.NK);
+                });
+
+                const employeesNotCheckedInYet = computed(() => {
+                    if (!currentUser.value || !currentUser.value.isOffice) return [];
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    const officeEmps = myOfficeEmployees.value;
+                    
+                    // Filter karyawan yang hari ini belum punya log "Masuk"
+                    return officeEmps.filter(emp => {
+                        const hasCheckedIn = attendanceLogs.value.some(log => 
+                            log.NK === emp.NK && 
+                            log.tanggal === todayStr && 
+                            log.tipe === 'Masuk'
+                        );
+                        return !hasCheckedIn;
+                    });
+                });
+
+                const myAttendanceLogs = computed(() => {
+                    if (!currentUser.value) return [];
+                    return attendanceLogs.value.filter(log => log.NK === currentUser.value.NK);
+                });
+
+                const getOfficeNameById = (id) => {
+                    const off = offices.value.find(o => o.NK === id);
+                    return off ? off.nama : 'Unknown';
+                };
+
+                // Cek apakah Kantor saya dibanned secara kolektif
+                const isMyOfficeBanned = computed(() => {
+                    return myOfficeSettings.value.isBanned === true;
+                });
+
+                const calculateDistance = (lat1, lon1, lat2, lon2) => {
+                    const R = 6371000; // Radius Bumi (meter)
+                    const phi1 = (lat1 * Math.PI) / 180;
+                    const phi2 = (lat2 * Math.PI) / 180;
+                    const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
+                    const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
+
+                    const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+                              Math.cos(phi1) * Math.cos(phi2) *
+                              Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                    return R * c;
+                };
+
+                const getDistanceToOfficeString = () => {
+                    const targetLat = myOfficeSettings.value.lat || 5.5617;
+                    const targetLng = myOfficeSettings.value.lng || 95.3190;
+                    const dist = calculateDistance(userCoords.value.lat, userCoords.value.lng, targetLat, targetLng);
+                    if (dist < 1000) {
+                        return `${Math.round(dist)} Meter`;
+                    } else {
+                        return `${(dist / 1000).toFixed(2)} Km`;
+                    }
+                };
+
+                const isWithinOfficeRadius = () => {
+                    const targetLat = myOfficeSettings.value.lat || 5.5617;
+                    const targetLng = myOfficeSettings.value.lng || 95.3190;
+                    const dist = calculateDistance(userCoords.value.lat, userCoords.value.lng, targetLat, targetLng);
+                    return dist <= 300; // Toleransi radius 300 meter
+                };
+
+                const simulateToMyOffice = () => {
+                    const targetLat = myOfficeSettings.value.lat || 5.5617;
+                    const targetLng = myOfficeSettings.value.lng || 95.3190;
+                    userCoords.value.lat = targetLat + 0.0001;
+                    userCoords.value.lng = targetLng + 0.0001;
+                    showToast("info", "Simulasi: Berhasil digeser ke area Kantor.");
+                };
+
+                const simulateToHome = () => {
+                    const targetLat = myOfficeSettings.value.lat || 5.5617;
+                    const targetLng = myOfficeSettings.value.lng || 95.3190;
+                    userCoords.value.lat = targetLat + 0.045;
+                    userCoords.value.lng = targetLng + 0.052;
+                    showToast("warning", "Simulasi: Berhasil digeser keluar wilayah Kantor.");
+                };
+
+                // Pengambilan Koordinat GPS Fisik Asli Kantor Cabang
+                const setOfficeLocationByRealGPS = () => {
+                    if (!navigator.geolocation) {
+                        showToast("error", "Perangkat tidak mendukung pelacakan Geolocation asli.");
+                        return;
+                    }
+                    showToast("info", "Sedang mengunci koordinat GPS HP fisik asli...");
+                    navigator.geolocation.getCurrentPosition(
+                        async (pos) => {
+                            const exactLat = pos.coords.latitude;
+                            const exactLng = pos.coords.longitude;
+                            
+                            myOfficeSettings.value.lat = exactLat;
+                            myOfficeSettings.value.lng = exactLng;
+
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/offices`).doc(currentUser.value.NK).update({
+                                        lat: exactLat,
+                                        lng: exactLng
+                                    });
+                                    showToast("success", `GPS Lokasi Kantor berhasil disesuaikan secara real-time ke: ${exactLat.toFixed(6)}, ${exactLng.toFixed(6)}`);
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            } else {
+                                showToast("success", "Lokasi Kantor Cabang Diperbarui Lokal.");
+                            }
+                        },
+                        (err) => {
+                            console.error(err);
+                            showToast("error", "Gagal mendapatkan koordinat GPS asli. Pastikan izin lokasi aktif.");
+                        },
+                        { enableHighAccuracy: true, timeout: 8000 }
+                    );
+                };
+
+                const syncDatabase = async () => {
+                    if (!firebaseReady || !db || !auth) {
+                        connectionStatus.value = 'offline';
+                        loadLocalCache();
+                        return;
+                    }
+
+                    connectionStatus.value = 'connecting';
+                    try {
+                        await auth.signInAnonymously();
+                        connectionStatus.value = 'connected';
+
+                        // Ambil Status Maintenance Realtime
+                        db.collection(`artifacts/${appId}/public/data/configs`).doc('maintenance').onSnapshot((doc) => {
+                            if (doc.exists) {
+                                systemMaintenanceActive.value = doc.data().isActive === true;
+                                
+                                // FORCE LOGOUT PEKERJA & KANTOR JIKA MAINTENANCE AKTIF
+                                if (systemMaintenanceActive.value && currentUser.value && !currentUser.value.isMaster) {
+                                    handleLogout();
+                                    showToast("error", "Sistem Sedang Maintenance! Anda telah dikeluarkan otomatis.");
+                                }
+                            }
+                        });
+
+                        // Ambil Data WhatsApp Admin
+                        db.collection(`artifacts/${appId}/public/data/configs`).doc('whatsapp').onSnapshot((doc) => {
+                            if (doc.exists) {
+                                adminWANumber.value = doc.data().number || '6282274431234';
+                            }
+                        });
+
+                        // Ambil Data Kantor Global
+                        db.collection(`artifacts/${appId}/public/data/offices`).onSnapshot((snap) => {
+                            const cloudOffices = [];
+                            snap.forEach(doc => cloudOffices.push(doc.data()));
+                            offices.value = cloudOffices;
+
+                            // Sync realtime status jika kantor saat ini dibanned di background
+                            if (currentUser.value && currentUser.value.isOffice) {
+                                const matched = cloudOffices.find(o => o.NK === currentUser.value.NK);
+                                if (matched && matched.isBanned) {
+                                    handleLogout();
+                                    showToast("error", "Akses Kantor Anda ditangguhkan!");
+                                }
+                            }
+                        });
+
+                        // Ambil Data Karyawan Global
+                        db.collection(`artifacts/${appId}/public/data/employees`).onSnapshot((snap) => {
+                            const cloudEmployees = [];
+                            snap.forEach(doc => cloudEmployees.push(doc.data()));
+                            employees.value = cloudEmployees;
+
+                            // Sync realtime status jika user karyawan yang login di-banned di background
+                            if (currentUser.value && !currentUser.value.isOffice && !currentUser.value.isMaster) {
+                                const matched = cloudEmployees.find(e => e.NK === currentUser.value.NK);
+                                if (matched && matched.isBanned) {
+                                    handleLogout();
+                                    showToast("error", "Akses Akun Karyawan Anda ditangguhkan!");
+                                }
+                            }
+                        });
+
+                        // Ambil Data Logs Kehadiran Global
+                        db.collection(`artifacts/${appId}/public/data/logs`).onSnapshot((snap) => {
+                            const cloudLogs = [];
+                            snap.forEach(doc => cloudLogs.push(doc.data()));
+                            attendanceLogs.value = cloudLogs.sort((a,b) => b.timestamp - a.timestamp);
+                        });
+
+                        // Ambil Data Permohonan Banding (Hanya di-sync & dimuat jika pengguna adalah Super Admin Hafidzul)
+                        db.collection(`artifacts/${appId}/public/data/appeals`).onSnapshot((snap) => {
+                            const cloudAppeals = [];
+                            snap.forEach(doc => {
+                                const data = doc.data();
+                                data.id = doc.id;
+                                cloudAppeals.push(data);
+                            });
+                            appeals.value = cloudAppeals.sort((a,b) => b.timestamp - a.timestamp);
+                        });
+
+                    } catch (err) {
+                        console.error("Error Firebase Sync:", err);
+                        connectionStatus.value = 'offline';
+                        loadLocalCache();
+                    }
+                };
+
+                const loadLocalCache = () => {
+                    const localOffices = localStorage.getItem('presensi_offices_v5');
+                    if (localOffices) offices.value = JSON.parse(localOffices);
+
+                    const localEmps = localStorage.getItem('presensi_employees_v5');
+                    if (localEmps) employees.value = JSON.parse(localEmps);
+
+                    const localLogs = localStorage.getItem('presensi_logs_v5');
+                    if (localLogs) attendanceLogs.value = JSON.parse(localLogs);
+
+                    const localAppeals = localStorage.getItem('presensi_appeals_v5');
+                    if (localAppeals) appeals.value = JSON.parse(localAppeals);
+
+                    const localWA = localStorage.getItem('presensi_wa_v5');
+                    if (localWA) adminWANumber.value = localWA;
+
+                    const localMaintenance = localStorage.getItem('presensi_maintenance_v5');
+                    if (localMaintenance) systemMaintenanceActive.value = localMaintenance === 'true';
+                };
+
+                // Simpan cache lokal otomatis jika data berubah
+                watch(offices, (val) => localStorage.setItem('presensi_offices_v5', JSON.stringify(val)), { deep: true });
+                watch(employees, (val) => localStorage.setItem('presensi_employees_v5', JSON.stringify(val)), { deep: true });
+                watch(attendanceLogs, (val) => localStorage.setItem('presensi_logs_v5', JSON.stringify(val)), { deep: true });
+                watch(appeals, (val) => localStorage.setItem('presensi_appeals_v5', JSON.stringify(val)), { deep: true });
+                watch(adminWANumber, (val) => localStorage.setItem('presensi_wa_v5', val));
+                watch(systemMaintenanceActive, (val) => localStorage.setItem('presensi_maintenance_v5', val ? 'true' : 'false'));
+
+                watch(useRealGPS, (active) => {
+                    if (active) {
+                        if (!navigator.geolocation) {
+                            showToast("error", "Perangkat tidak mendukung Geolocation.");
+                            useRealGPS.value = false;
+                            return;
+                        }
+                        gpsWatcherId = navigator.geolocation.watchPosition(
+                            (pos) => {
+                                userCoords.value.lat = pos.coords.latitude;
+                                userCoords.value.lng = pos.coords.longitude;
+                            },
+                            (err) => {
+                                console.error(err);
+                                showToast("warning", "Izin GPS diblokir Sandbox Browser.");
+                                useRealGPS.value = false;
+                            },
+                            { enableHighAccuracy: true, timeout: 5000 }
+                        );
+                    } else {
+                        if (gpsWatcherId !== null) {
+                            navigator.geolocation.clearWatch(gpsWatcherId);
+                            gpsWatcherId = null;
+                        }
+                    }
+                });
+
+                const openInNewTab = () => {
+                    const html = document.documentElement.outerHTML;
+                    const blob = new Blob([html], { type: "text/html" });
+                    const url = URL.createObjectURL(blob);
+                    window.open(url, "_blank");
+                };
+
+                // --- ALUR LIVE FACE CAPTURE (WAJIB FOTO UNTUK ABSENSI) ---
+                const initiateAttendance = async (tipe) => {
+                    if (systemMaintenanceActive.value) {
+                        showToast("error", "Sistem sedang maintenance!");
+                        return;
+                    }
+                    if (isMyOfficeBanned.value) {
+                        showToast("error", "Kantor Anda sedang ditangguhkan. Tidak bisa melakukan absensi!");
+                        return;
+                    }
+                    if (currentUser.value.isBanned) {
+                        showToast("error", "Akun Anda ditangguhkan!");
+                        return;
+                    }
+                    
+                    // WAJIB GPS ASLI - MENOLAK GPS SIMULASI
+                    if (!useRealGPS.value) {
+                        showToast("error", "Presensi Ditolak! Terdeteksi memakai GPS Simulasi/Manual. Anda wajib menggunakan GPS Asli HP!");
+                        return;
+                    }
+
+                    // VALIDASI JARAK / GPS: Hanya dicek jika kantor mewajibkan batasan lokasi (default true)
+                    if (myOfficeSettings.value.requireLocation !== false && !isWithinOfficeRadius()) {
+                        showToast("error", "Presensi Gagal! Anda berada di luar radius koordinat Kantor Anda.");
+                        return;
+                    }
+
+                    // Cek duplikasi absensi hari yang sama
+                    const now = new Date();
+                    const dateStr = now.toISOString().split('T')[0];
+                    const alreadyAttendance = attendanceLogs.value.some(
+                        log => log.NK === currentUser.value.NK && log.tanggal === dateStr && log.tipe === tipe
+                    );
+
+                    if (alreadyAttendance) {
+                        showToast("warning", `Anda telah terdaftar absensi ${tipe} untuk hari ini.`);
+                        return;
+                    }
+
+                    // Jika wajib Face ID, buka modal Kamera Capture
+                    if (myOfficeAttendanceMode.value === 'face_id') {
+                        faceCapture.value.pendingType = tipe;
+                        faceCapture.value.isOpen = true;
+                        faceCapture.value.isCaptured = false;
+                        faceCapture.value.capturedData = null;
+                        
+                        // Menunggu DOM ter-render untuk menyalakan webcam stream
+                        setTimeout(async () => {
+                            try {
+                                const constraints = { video: { width: 320, height: 320, facingMode: "user" } };
+                                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                                faceCapture.value.stream = stream;
+                                const videoEl = document.getElementById('webcam-capture');
+                                if (videoEl) videoEl.srcObject = stream;
+                            } catch (err) {
+                                console.error("Gagal membuka kamera:", err);
+                                showToast("error", "Gagal mengakses modul kamera HP. Pastikan izin kamera aktif!");
+                            }
+                        }, 500);
+                    } else {
+                        // Absen Biasa (Tanpa Wajib Kamera)
+                        triggerAttendanceAction(tipe, null);
+                    }
+                };
+
+                const capturePhotoFromWebcam = () => {
+                    const videoEl = document.getElementById('webcam-capture');
+                    if (videoEl && faceCapture.value.stream) {
+                        try {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = 300;
+                            canvas.height = 300;
+                            const ctx = canvas.getContext('2d');
+                            
+                            // Ambil frame cermin (flip horizontal)
+                            ctx.translate(300, 0);
+                            ctx.scale(-1, 1);
+                            ctx.drawImage(videoEl, 0, 0, 300, 300);
+                            
+                            const photoData = canvas.toDataURL('image/jpeg', 0.8);
+                            faceCapture.value.capturedData = photoData;
+                            faceCapture.value.isCaptured = true;
+                            showToast("success", "Foto wajah berhasil dijepret!");
+                        } catch (err) {
+                            console.error(err);
+                            showToast("error", "Gagal menangkap frame wajah.");
+                        }
+                    }
+                };
+
+                const retakePhoto = () => {
+                    faceCapture.value.isCaptured = false;
+                    faceCapture.value.capturedData = null;
+                };
+
+                const closeFaceCapture = () => {
+                    if (faceCapture.value.stream) {
+                        faceCapture.value.stream.getTracks().forEach(track => track.stop());
+                        faceCapture.value.stream = null;
+                    }
+                    faceCapture.value.isOpen = false;
+                    faceCapture.value.isCaptured = false;
+                    faceCapture.value.capturedData = null;
+                };
+
+                const submitAttendanceWithFace = () => {
+                    if (!faceCapture.value.capturedData) {
+                        showToast("warning", "Wajah Anda wajib difoto terlebih dahulu!");
+                        return;
+                    }
+                    const tipe = faceCapture.value.pendingType;
+                    const foto = faceCapture.value.capturedData;
+                    
+                    closeFaceCapture();
+                    triggerAttendanceAction(tipe, foto);
+                };
+
+                const triggerAttendanceAction = async (tipe, fotoData) => {
+                    const now = new Date();
+                    const dateStr = now.toISOString().split('T')[0];
+                    const timeStr = now.toTimeString().split(' ')[0];
+
+                    const newLog = {
+                        nama: currentUser.value.nama,
+                        NK: currentUser.value.NK,
+                        officeId: myOfficeSettings.value.NK,
+                        tanggal: dateStr,
+                        jam: timeStr,
+                        tipe: tipe,
+                        koordinat: `${userCoords.value.lat.toFixed(6)}, ${userCoords.value.lng.toFixed(6)}`,
+                        jarak: getDistanceToOfficeString(),
+                        perangkat: detectDevice(),
+                        photoCaptured: fotoData,
+                        timestamp: Date.now()
+                    };
+
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/logs`).add(newLog);
+                            showToast("success", `Absensi ${tipe} Berhasil Terverifikasi & Sinkron Cloud!`);
+                        } catch (err) {
+                            console.error(err);
+                            attendanceLogs.value.unshift(newLog);
+                            showToast("success", `Absensi disimpan secara lokal.`);
+                        }
+                    } else {
+                        attendanceLogs.value.unshift(newLog);
+                        showToast("success", `Absensi disimpan secara lokal.`);
+                    }
+                };
+
+                // --- SISTEM MODERASI / MAINTENANCE ---
+                const toggleSystemMaintenance = async () => {
+                    const newState = !systemMaintenanceActive.value;
+                    systemMaintenanceActive.value = newState;
+                    
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/configs`).doc('maintenance').set({
+                                isActive: newState
+                            });
+                            showToast("success", `Maintenance Mode Berhasil ${newState ? 'Diaktifkan' : 'Dimatikan'}!`);
+                        } catch (err) {
+                            console.error(err);
+                        }
+                    } else {
+                        showToast("success", "Status Maintenance Diubah Lokal.");
+                    }
+                };
+
+                // --- NOTIFIKASI MANUAL WHATSAPP OLEH ADMIN / KANTOR (Pekerja Sukses Absen) ---
+                const sendManualWAConfirmation = (log) => {
+                    // Cari data karyawan terkait untuk mengambil nomor WA-nya
+                    const matchedEmp = employees.value.find(e => e.NK === log.NK);
+                    if (!matchedEmp || !matchedEmp.whatsapp) {
+                        showToast("error", `Nomor WhatsApp Karyawan ${log.nama} belum terdaftar!`);
+                        return;
+                    }
+
+                    const targetPhone = matchedEmp.whatsapp.replace(/\D/g, '');
+                    const messageText = `*PRESENSI SUKSES TERVERIFIKASI - PRESENSIONBANCEH*\n\n` +
+                                        `Halo *${log.nama}* (NK: ${log.NK}),\n` +
+                                        `Absensi *${log.tipe.toUpperCase()}* Anda telah sukses diverifikasi oleh Admin.\n\n` +
+                                        `• *Waktu:* ${log.tanggal} pukul ${log.jam} WIB\n` +
+                                        `• *Koordinat:* ${log.koordinat}\n` +
+                                        `• *Jarak ke Kantor:* ${log.jarak}\n` +
+                                        `• *Perangkat:* ${log.perangkat}\n\n` +
+                                        `_Data foto pencocokan Face ID telah disimpan di database pusat._`;
+
+                    const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(messageText)}`;
+                    window.open(waUrl, '_blank');
+                    showToast("success", `Membuka WhatsApp untuk mengirim konfirmasi kehadiran ke ${log.nama}`);
+                };
+
+                // --- PENGINGAT 10 MENIT DARURAT SEBELUM ABSENSI DITUTUP (MANUAL MASSAL / INDIVIDUAL OLEH KANTOR) ---
+                const send10MinEmergencyWarning = (employee) => {
+                    if (!employee.whatsapp) {
+                        showToast("error", `Nomor WhatsApp Karyawan ${employee.nama} belum terdaftar!`);
+                        return;
+                    }
+                    const targetPhone = employee.whatsapp.replace(/\D/g, '');
+                    const limitTime = myOfficeSettings.value.jamSelesai || '17:00';
+                    const warningMessage = `*⚠️ PERINGATAN DARURAT (10 MENIT LAGI BATAS ABSENSI)*\n\n` +
+                                            `Halo *${employee.nama}* (NK: ${employee.NK}),\n` +
+                                            `Sistem mendeteksi Anda *BELUM ABSEN* hari ini. Batas akhir absen di *${myOfficeName.value}* akan ditutup dalam *10 menit lagi* (pukul *${limitTime} WIB*).\n\n` +
+                                            `Harap segera buka aplikasi Presensionbanceh, nyalakan GPS, dan jepret wajah Anda sekarang juga sebelum sistem mengunci otomatis!\n\n` +
+                                            `_Pesan otomatis dikirim oleh Administrator Kantor._`;
+
+                    const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(warningMessage)}`;
+                    window.open(waUrl, '_blank');
+                    showToast("success", `Pesan Peringatan Darurat 10 Menit terkirim ke WhatsApp ${employee.nama}`);
+                };
+
+                // --- SISTEM REMINDER WHATSAPP BELUM ABSEN BIASA ---
+                const sendWhatsAppReminder = (employee) => {
+                    if (!employee.whatsapp) {
+                        showToast("error", `Nomor WhatsApp Karyawan ${employee.nama} belum terdaftar!`);
+                        return;
+                    }
+                    const targetPhone = employee.whatsapp.replace(/\D/g, '');
+                    const currentDateStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                    const reminderMessage = `*PERINGATAN ABSENSI - PRESENSIONBANCEH*\n\n` +
+                                            `Halo *${employee.nama}* (NK: ${employee.NK}),\n` +
+                                            `Anda tercatat *BELUM MELAKUKAN PRESENSI MASUK* hari ini (*${currentDateStr}*) di *${getOfficeNameById(employee.officeId)}*.\n\n` +
+                                            `Harap segera membuka aplikasi dan mengambil foto verifikasi wajah Face ID secepatnya.\n\n` +
+                                            `Terima kasih,\n` +
+                                            `_Administrator Kantor Cabang_`;
+
+                    const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(reminderMessage)}`;
+                    window.open(waUrl, '_blank');
+                    showToast("success", `Membuka WhatsApp untuk mengirim pengingat absen ke ${employee.nama}`);
+                };
+
+                // --- SISTEM MODERASI / BANNED ACTION ---
+                const openBanModal = (type, id) => {
+                    banModal.value.targetType = type;
+                    banModal.value.targetId = id;
+                    banModal.value.reason = '';
+                    banModal.value.isOpen = true;
+                };
+
+                const submitBanAction = async () => {
+                    if (!banModal.value.reason.trim()) {
+                        showToast("warning", "Harap masukkan alasan pemblokiran!");
+                        return;
+                    }
+
+                    const targetType = banModal.value.targetType;
+                    const id = banModal.value.targetId;
+                    const reason = banModal.value.reason;
+
+                    banModal.value.isOpen = false;
+
+                    if (targetType === 'office') {
+                        // Ban instansi Kantor
+                        const matchedOff = offices.value.find(o => o.NK === id);
+                        if (matchedOff) {
+                            matchedOff.isBanned = true;
+                            matchedOff.bannedReason = reason;
+
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/offices`).doc(id).update({
+                                        isBanned: true,
+                                        bannedReason: reason
+                                    });
+                                    showToast("success", `Kantor Cabang (NK: ${id}) berhasil ditangguhkan!`);
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }
+                        }
+                    } else if (targetType === 'employee') {
+                        // Ban Karyawan
+                        const matchedEmp = employees.value.find(e => e.NK === id);
+                        if (matchedEmp) {
+                            matchedEmp.isBanned = true;
+                            matchedEmp.bannedReason = reason;
+
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/employees`).doc(id).update({
+                                        isBanned: true,
+                                        bannedReason: reason
+                                    });
+                                    showToast("success", `Karyawan (NK: ${id}) berhasil ditangguhkan!`);
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }
+                        }
+                    }
+                };
+
+                const handleUnbanAction = async (type, id) => {
+                    if (type === 'office') {
+                        const matchedOff = offices.value.find(o => o.NK === id);
+                        if (matchedOff) {
+                            matchedOff.isBanned = false;
+                            matchedOff.bannedReason = '';
+
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/offices`).doc(id).update({
+                                        isBanned: false,
+                                        bannedReason: ''
+                                    });
+                                    showToast("success", `Blokir Kantor Cabang (NK: ${id}) dicabut!`);
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }
+                        }
+                    } else if (type === 'employee') {
+                        const matchedEmp = employees.value.find(e => e.NK === id);
+                        if (matchedEmp) {
+                            matchedEmp.isBanned = false;
+                            matchedEmp.bannedReason = '';
+
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/employees`).doc(id).update({
+                                        isBanned: false,
+                                        bannedReason: ''
+                                    });
+                                    showToast("success", `Blokir Karyawan (NK: ${id}) dicabut!`);
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }
+                        }
+                    }
+                };
+
+                // --- ALUR SUBMIT BANDING MANDIRI OLEH KORBAN BANNED ---
+                const submitAppealByVictim = async () => {
+                    if (!bannedState.value.appealText.trim()) {
+                        showToast("warning", "Tuliskan alasan pengajuan banding!");
+                        return;
+                    }
+
+                    const appealPayload = {
+                        NK: bannedState.value.targetId,
+                        nama: bannedState.value.targetName,
+                        tipe: bannedState.value.targetType,
+                        alasanBanding: bannedState.value.appealText,
+                        timestamp: Date.now()
+                    };
+
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/appeals`).add(appealPayload);
+                            bannedState.value.appealSubmitted = true;
+                            showToast("success", "Permohonan banding terkirim ke Hafidzul!");
+                        } catch (e) {
+                            console.error(e);
+                            showToast("error", "Gagal mengirim pengajuan banding ke cloud.");
+                        }
+                    } else {
+                        appeals.value.unshift(appealPayload);
+                        bannedState.value.appealSubmitted = true;
+                        showToast("success", "Permohonan banding disimpan secara lokal.");
+                    }
+                };
+
+                // --- EVALUASI BANDING (TERIMA BANDING) OLEH HAFIDZUL (HANYA MASTER ADMIN YANG BISA MENGUBAH) ---
+                const approveAppealAction = async (appeal) => {
+                    if (!currentUser.value || !currentUser.value.isMaster) {
+                        showToast("error", "Otoritas ditolak! Hanya Hafidzul yang berhak mengubah status banding.");
+                        return;
+                    }
+
+                    triggerConfirm(
+                        "Terima Permohonan Banding?",
+                        `Sistem akan secara otomatis mencabut status banned/blokir dari ${appeal.nama} (NK: ${appeal.NK}) secara permanen.`,
+                        async () => {
+                            // Cabut status ban di database
+                            await handleUnbanAction(appeal.tipe, appeal.NK);
+
+                            // Hapus dokumen appeal dari cloud
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/appeals`).doc(appeal.id).delete();
+                                    showToast("success", `Pengajuan banding ${appeal.nama} berhasil disetujui!`);
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            } else {
+                                appeals.value = appeals.value.filter(a => a.id !== appeal.id);
+                                showToast("success", "Banding disetujui secara lokal.");
+                            }
+                        }
+                    );
+                };
+
+                // Login & Authentications
+                const handleLoginEmployee = () => {
+                    if (systemMaintenanceActive.value) {
+                        showToast("error", "Sistem sedang dalam pemeliharaan! Hanya Super Admin yang bisa masuk.");
+                        return;
+                    }
+
+                    const emp = employees.value.find(e => e.NK === employeeNK.value && e.password === employeePassword.value);
+                    if (emp) {
+                        // Cek status banned karyawan
+                        if (emp.isBanned) {
+                            bannedState.value.isTriggered = true;
+                            bannedState.value.targetType = 'employee';
+                            bannedState.value.targetId = emp.NK;
+                            bannedState.value.targetName = emp.nama;
+                            bannedState.value.reason = emp.bannedReason;
+                            bannedState.value.appealText = '';
+                            bannedState.value.appealSubmitted = false;
+                            showToast("error", `Masuk Ditolak! Akun Karyawan Anda ditangguhkan.`);
+                            return;
+                        }
+
+                        // Cek status banned kantor tempat karyawan bernaung
+                        const parentOffice = offices.value.find(o => o.NK === emp.officeId);
+                        if (parentOffice && parentOffice.isBanned) {
+                            bannedState.value.isTriggered = true;
+                            bannedState.value.targetType = 'office';
+                            bannedState.value.targetId = parentOffice.NK;
+                            bannedState.value.targetName = parentOffice.nama;
+                            bannedState.value.reason = `Kantor Cabang Anda (${parentOffice.nama}) ditangguhkan oleh admin. Alasan: "${parentOffice.bannedReason}"`;
+                            bannedState.value.appealText = '';
+                            bannedState.value.appealSubmitted = false;
+                            showToast("error", `Masuk Ditolak! Instansi Kantor Anda ditangguhkan.`);
+                            return;
+                        }
+
+                        const session = { 
+                            nama: emp.nama, 
+                            NK: emp.NK, 
+                            foto: emp.foto, 
+                            whatsapp: emp.whatsapp || '',
+                            isOffice: false, 
+                            isMaster: false,
+                            isBanned: emp.isBanned || false,
+                            bannedReason: emp.bannedReason || ''
+                        };
+                        currentUser.value = session;
+                        localStorage.setItem('presensibanceh_session_v5', JSON.stringify(session));
+
+                        // Catat informasi login terakhir
+                        emp.lastDevice = detectDevice();
+                        emp.lastLogin = Date.now();
+                        emp.lastCoordinates = `${userCoords.value.lat.toFixed(5)}, ${userCoords.value.lng.toFixed(5)}`;
+
+                        if (connectionStatus.value === 'connected' && db) {
+                            db.collection(`artifacts/${appId}/public/data/employees`).doc(emp.NK).update({
+                                lastDevice: emp.lastDevice,
+                                lastLogin: emp.lastLogin,
+                                lastCoordinates: emp.lastCoordinates
+                            });
+                        }
+
+                        currentView.value = 'dashboard';
+                        showToast("success", `Selamat bekerja kembali, ${emp.nama}!`);
+                        employeeNK.value = '';
+                        employeePassword.value = '';
+                    } else {
+                        showToast("error", "Nomor Karyawan (NK) atau Password Salah!");
+                    }
+                };
+
+                const handleLoginOffice = () => {
+                    if (systemMaintenanceActive.value) {
+                        showToast("error", "Sistem sedang dalam pemeliharaan! Hanya Super Admin yang bisa masuk.");
+                        return;
+                    }
+
+                    const off = offices.value.find(o => o.NK === officeNK.value && o.NTP === officeNTP.value);
+                    if (off) {
+                        // Cek status banned kantor
+                        if (off.isBanned) {
+                            bannedState.value.isTriggered = true;
+                            bannedState.value.targetType = 'office';
+                            bannedState.value.targetId = off.NK;
+                            bannedState.value.targetName = off.nama;
+                            bannedState.value.reason = off.bannedReason;
+                            bannedState.value.appealText = '';
+                            bannedState.value.appealSubmitted = false;
+                            showToast("error", `Masuk Ditolak! Akses Kantor Anda ditangguhkan.`);
+                            return;
+                        }
+
+                        const session = { nama: off.nama, NK: off.NK, alamat: off.alamat, isOffice: true, isMaster: false };
+                        currentUser.value = session;
+                        localStorage.setItem('presensibanceh_session_v5', JSON.stringify(session));
+
+                        currentView.value = 'office';
+                        showToast("success", `Koneksi Panel Kantor ${off.nama} Terjalin!`);
+                        officeNK.value = '';
+                        officeNTP.value = '';
+                    } else {
+                        showToast("error", "Registrasi Kantor (NK) atau Sandi NTP Salah!");
+                    }
+                };
+
+                const handleLoginMaster = () => {
+                    if (masterPassword.value === "3214") {
+                        const session = { nama: "Hafidzul (Super Admin)", NK: "MASTER", isOffice: false, isMaster: true };
+                        currentUser.value = session;
+                        localStorage.setItem('presensibanceh_session_v5', JSON.stringify(session));
+
+                        currentView.value = 'admin';
+                        showToast("success", "Sistem Bypass Super Administrator Sukses!");
+                        masterPassword.value = '';
+                        showMaintenanceAdminLogin.value = false;
+                    } else {
+                        showToast("error", "Sandi Keamanan Master Salah!");
+                    }
+                };
+
+                const handleLogout = () => {
+                    closeFaceCapture();
+                    currentUser.value = null;
+                    localStorage.removeItem('presensibanceh_session_v5');
+                    currentView.value = 'login';
+                    showToast("info", "Sesi login ditutup.");
+                };
+
+                // Master WA Save Action
+                const saveAdminWANumber = async () => {
+                    if (!adminWANumber.value.trim()) {
+                        showToast("warning", "Nomor WhatsApp admin tidak boleh kosong!");
+                        return;
+                    }
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/configs`).doc('whatsapp').set({
+                                number: adminWANumber.value
+                            });
+                            showToast("success", "Nomor WhatsApp Hafidzul diperbarui di cloud!");
+                        } catch (err) {
+                            console.error(err);
+                        }
+                    } else {
+                        showToast("success", "Nomor WhatsApp Hafidzul disimpan lokal.");
+                    }
+                };
+
+                const handleRegisterOfficeByMaster = async () => {
+                    if (offices.value.some(off => off.NK === newOfficeNK.value)) {
+                        showToast("error", "NK Kantor sudah terpakai di platform!");
+                        return;
+                    }
+
+                    const newOffice = {
+                        nama: newOfficeName.value,
+                        alamat: newOfficeAddress.value,
+                        NK: newOfficeNK.value,
+                        NTP: newOfficeNTP.value,
+                        lat: parseFloat(newOfficeLat.value) || 5.5617,
+                        lng: parseFloat(newOfficeLng.value) || 95.3190,
+                        attendanceMode: 'tekan',
+                        requireLocation: true, // Default wajib dilokasi
+                        isBanned: false,
+                        bannedReason: ''
+                    };
+
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/offices`).doc(newOffice.NK).set(newOffice);
+                            showToast("success", "Kantor Cabang Baru Berhasil Didaftarkan ke Cloud!");
+                        } catch (err) {
+                            console.error(err);
+                            offices.value.push(newOffice);
+                        }
+                    } else {
+                        offices.value.push(newOffice);
+                        showToast("success", "Kantor Cabang Terdaftar Lokal.");
+                    }
+
+                    newOfficeName.value = '';
+                    newOfficeAddress.value = '';
+                    newOfficeNK.value = '';
+                    newOfficeNTP.value = '';
+                };
+
+                const handleDeleteOfficeByMaster = (nk) => {
+                    triggerConfirm(
+                        "Hapus Kantor Cabang?",
+                        "Seluruh data instansi, data login, dan riwayat absensi kantor terkait akan terhapus dari sistem.",
+                        async () => {
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/offices`).doc(nk).delete();
+                                    showToast("info", "Kantor berhasil dihapus dari cloud.");
+                                } catch (err) {
+                                    console.error(err);
+                                    offices.value = offices.value.filter(o => o.NK !== nk);
+                                }
+                            } else {
+                                offices.value = offices.value.filter(o => o.NK !== nk);
+                                showToast("info", "Kantor berhasil dihapus.");
+                            }
+                        }
+                    );
+                };
+
+                const compressImage = (base64Str, maxWidth = 300, maxHeight = 300) => {
+                    return new Promise((resolve) => {
+                        const img = new Image();
+                        img.src = base64Str;
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            let width = img.width;
+                            let height = img.height;
+
+                            if (width > height) {
+                                if (width > maxWidth) {
+                                    height = Math.round((height * maxWidth) / width);
+                                    width = maxWidth;
+                                }
+                            } else {
+                                if (height > maxHeight) {
+                                    width = Math.round((width * maxHeight) / height);
+                                    height = maxHeight;
+                                }
+                            }
+
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, width, height);
+                            resolve(canvas.toDataURL('image/jpeg', 0.7));
+                        };
+                        img.onerror = () => resolve(base64Str);
+                    });
+                };
+
+                const handleEmployeePhotoUpload = (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = async (event) => {
+                            showToast("info", "Memproses & mengkompresi foto wajah...");
+                            const compressed = await compressImage(event.target.result);
+                            newEmpPhoto.value = compressed;
+                            showToast("success", "Foto berhasil dikompresi & siap digunakan!");
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                const handleRegisterEmployeeByOffice = async () => {
+                    if (employees.value.some(emp => emp.NK === newEmpNK.value)) {
+                        showToast("error", "Nomor Karyawan (NK) sudah digunakan!");
+                        return;
+                    }
+
+                    if (!newEmpPhoto.value) {
+                        showToast("warning", "Wajib mengunggah foto wajah (Face ID) untuk mendaftarkan karyawan!");
+                        return;
+                    }
+
+                    const newEmp = {
+                        nama: newEmpName.value,
+                        NK: newEmpNK.value,
+                        whatsapp: newEmpWA.value,
+                        alamat: newEmpAddress.value,
+                        password: newEmpPassword.value,
+                        foto: newEmpPhoto.value, // Base64 profile
+                        officeId: currentUser.value.NK, // Terikat otomatis ke Kantor Pembuat
+                        lastDevice: '',
+                        lastLogin: '',
+                        lastCoordinates: '',
+                        isBanned: false,
+                        bannedReason: ''
+                    };
+
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/employees`).doc(newEmp.NK).set(newEmp);
+                            showToast("success", "Karyawan Resmi Terdaftar & Terintegrasi Biometrik Face ID!");
+                        } catch (err) {
+                            console.error(err);
+                            employees.value.push(newEmp);
+                        }
+                    } else {
+                        employees.value.push(newEmp);
+                        showToast("success", "Karyawan Terdaftar Lokal.");
+                    }
+
+                    newEmpName.value = '';
+                    newEmpNK.value = '';
+                    newEmpWA.value = '';
+                    newEmpAddress.value = '';
+                    newEmpPassword.value = '';
+                    newEmpPhoto.value = '';
+                };
+
+                const handleDeleteEmployeeByOffice = (nk) => {
+                    triggerConfirm(
+                        "Hapus Pegawai Ini?",
+                        "Pegawai ini tidak akan memiliki akses masuk ke dashboard karyawan lagi.",
+                        async () => {
+                            if (connectionStatus.value === 'connected' && db) {
+                                try {
+                                    await db.collection(`artifacts/${appId}/public/data/employees`).doc(nk).delete();
+                                    showToast("info", "Pegawai dihapus dari cloud.");
+                                } catch (err) {
+                                    console.error(err);
+                                    employees.value = employees.value.filter(e => e.NK !== nk);
+                                }
+                            } else {
+                                employees.value = employees.value.filter(e => e.NK !== nk);
+                                showToast("info", "Pegawai terhapus.");
+                            }
+                        }
+                    );
+                };
+
+                const toggleOfficeAttendanceMode = async () => {
+                    const newMode = myOfficeSettings.value.attendanceMode === 'face_id' ? 'tekan' : 'face_id';
+                    myOfficeSettings.value.attendanceMode = newMode;
+
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/offices`).doc(currentUser.value.NK).update({
+                                attendanceMode: newMode
+                            });
+                            showToast("success", `Metode Diubah: Absen Wajib ${newMode === 'face_id' ? 'Live Face ID' : 'Tekan Saja'}`);
+                        } catch (err) {
+                            console.error(err);
+                        }
+                    } else {
+                        showToast("success", `Metode Diubah Lokal.`);
+                    }
+                };
+
+                const toggleOfficeLocationRestriction = async () => {
+                    // Jika requireLocation tidak didefinisikan, default adalah true. Jadi kita balik nilainya.
+                    const currentVal = myOfficeSettings.value.requireLocation !== false;
+                    const newVal = !currentVal;
+                    myOfficeSettings.value.requireLocation = newVal;
+
+                    if (connectionStatus.value === 'connected' && db) {
+                        try {
+                            await db.collection(`artifacts/${appId}/public/data/offices`).doc(currentUser.value.NK).update({
+                                requireLocation: newVal
+                            });
+                            showToast("success", `Aturan Diubah: Presensi kini ${newVal ? 'WAJIB DI LOKASI' : 'BEBAS LOKASI (Boleh Di mana Saja)'}`);
+                        } catch (err) {
+                            console.error(err);
+                        }
+                    } else {
+                        showToast("success", `Aturan Lokasi Diubah Lokal.`);
+                    }
+                };
+
+                const getFormattedDate = () => {
+                    return new Date().toLocaleDateString('id-ID', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    });
+                };
+
+                onMounted(() => {
+                    // Pulihkan sesi login otomatis dari LocalStorage jika ada
+                    const savedSession = localStorage.getItem('presensibanceh_session_v5');
+                    if (savedSession) {
+                        try {
+                            const parsed = JSON.parse(savedSession);
+                            currentUser.value = parsed;
+                            if (parsed.isMaster) {
+                                currentView.value = 'admin';
+                            } else if (parsed.isOffice) {
+                                currentView.value = 'office';
+                            } else {
+                                currentView.value = 'dashboard';
+                            }
+                            showToast("info", `Sesi Selesai Dimuat: Selamat datang kembali, ${parsed.nama}!`);
+                        } catch (e) {
+                            localStorage.removeItem('presensibanceh_session_v5');
+                        }
+                    }
+
+                    // Sinkronisasi data cloud Firestore
+                    syncDatabase();
+                });
+
+                return {
+                    connectionStatus,
+                    offices,
+                    employees,
+                    attendanceLogs,
+                    appeals,
+                    adminWANumber,
+                    systemMaintenanceActive,
+                    currentUser,
+                    currentView,
+                    loginType,
+                    officeTab,
+                    masterTab,
+                    toasts,
+                    bannedState,
+                    banModal,
+                    confirmModal,
+                    executeConfirm,
+                    employeeNK,
+                    employeePassword,
+                    officeNK,
+                    officeNTP,
+                    masterPassword,
+                    newOfficeName,
+                    newOfficeAddress,
+                    newOfficeNK,
+                    newOfficeNTP,
+                    newOfficeLat,
+                    newOfficeLng,
+                    newEmpName,
+                    newEmpNK,
+                    newEmpWA,
+                    newEmpAddress,
+                    newEmpPassword,
+                    newEmpPhoto,
+                    userCoords,
+                    useRealGPS,
+                    faceCapture,
+                    myOfficeSettings,
+                    myOfficeName,
+                    myOfficeAddress,
+                    myOfficeAttendanceMode,
+                    myOfficeEmployees,
+                    myOfficeAttendanceLogs,
+                    myAttendanceLogs,
+                    employeesNotCheckedInYet,
+                    isMyOfficeBanned,
+                    formatUnixTime,
+                    getOfficeNameById,
+                    getDistanceToOfficeString,
+                    isWithinOfficeRadius,
+                    simulateToMyOffice,
+                    simulateToHome,
+                    setOfficeLocationByRealGPS,
+                    openInNewTab,
+                    initiateAttendance,
+                    capturePhotoFromWebcam,
+                    retakePhoto,
+                    closeFaceCapture,
+                    submitAttendanceWithFace,
+                    sendWhatsAppReminder,
+                    sendManualWAConfirmation,
+                    send10MinEmergencyWarning,
+                    handleLoginEmployee,
+                    handleLoginOffice,
+                    handleLoginMaster,
+                    handleLogout,
+                    saveAdminWANumber,
+                    toggleSystemMaintenance,
+                    handleRegisterOfficeByMaster,
+                    handleDeleteOfficeByMaster,
+                    handleEmployeePhotoUpload,
+                    handleRegisterEmployeeByOffice,
+                    handleDeleteEmployeeByOffice,
+                    toggleOfficeAttendanceMode,
+                    toggleOfficeLocationRestriction, // Expose fungsi baru ke template Vue
+                    getFormattedDate,
+                    showToast,
+                    openBanModal,
+                    submitBanAction,
+                    handleUnbanAction,
+                    submitAppealByVictim,
+                    approveAppealAction,
+                    showMaintenanceAdminLogin
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
